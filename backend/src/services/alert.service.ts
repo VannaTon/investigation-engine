@@ -6,6 +6,12 @@ import { AlertRepository } from "../repository/alert.repository.js";
 import { AlertInvestigationRepository } from "../repository/alert-investigation.repository.js";
 import type { AlertInvestigationService } from "./alert-investigation.service.js";
 
+export class AlertNotFoundError extends NotFoundError {
+  constructor() {
+    super("Alert not found.");
+  }
+}
+
 const DEFAULT_RECOVERY_WINDOW_MINUTES = 5;
 
 export class AlertService {
@@ -51,7 +57,7 @@ export class AlertService {
     const alert = await this.repository.findById(id);
 
     if (!alert) {
-      throw new Error("Alert not found.");
+      throw new AlertNotFoundError();
     }
 
     return alert;

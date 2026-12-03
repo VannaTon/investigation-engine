@@ -37,13 +37,12 @@ export async function spanRoute(
         querystring: {
           type: "object",
           required: ["applicationId"],
-          properties: { applicationId: { type: "string", minLength: 1 } },
+          properties: { applicationId: { type: "string", format: "uuid" } },
         },
       },
     },
     async (request) => {
       console.log("Trace route hit");
-      // 2. request.params.traceId is now safely typed as a string 🎉
       return traceQueryService.find(
         request.query.applicationId,
         request.params.traceId,

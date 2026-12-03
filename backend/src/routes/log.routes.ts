@@ -34,40 +34,43 @@ export async function logRoute(
         querystring: {
           type: "object",
           required: ["applicationId"],
-          properties: { applicationId: { type: "string", minLength: 1 } },
+          properties: { applicationId: { type: "string", format: "uuid" } },
         },
       },
     },
     async (request) => {
-    const query: LogQuery = {
-      applicationId: request.query.applicationId,
-    };
+      const query: LogQuery = {
+        applicationId: request.query.applicationId,
+      };
 
-    if (request.query.service) {
-      query.service = request.query.service;
-    }
+      if (request.query.service) {
+        query.service = request.query.service;
+      }
 
-    if (request.query.level) {
-      query.level = request.query.level;
-    }
+      if (request.query.level) {
+        query.level = request.query.level;
+      }
 
-    if (request.query.from) {
-      query.from = request.query.from;
-    }
+      if (request.query.from) {
+        query.from = request.query.from;
+      }
 
-    if (request.query.to) {
-      query.to = request.query.to;
-    }
-    if (request.query.cursor) {
-      query.cursor = request.query.cursor;
-    }
-    if (request.query.search) {
-      query.search = request.query.search;
-    }
-    if (request.query.traceId) {
-      query.traceId = request.query.traceId;
-    }
-    return logQueryService.find(query);
+      if (request.query.to) {
+        query.to = request.query.to;
+      }
+
+      if (request.query.cursor) {
+        query.cursor = request.query.cursor;
+      }
+
+      if (request.query.search) {
+        query.search = request.query.search;
+      }
+
+      if (request.query.traceId) {
+        query.traceId = request.query.traceId;
+      }
+      return logQueryService.find(query);
     },
   );
 }

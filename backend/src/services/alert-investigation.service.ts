@@ -11,6 +11,7 @@ import { AlertRuleRepository } from "../repository/alert-rule.repository.js";
 import type { MetricThresholdRuleConfig } from "../types/alert.js";
 import { InvestigationCorrelationService } from "./investigation-correlation.service.js";
 import { NotFoundError } from "../error/not-found.error.js";
+import { AlertTransitionError } from "../error/alert-transition.error.js";
 import { InvestigationEvidenceGroupService } from "./investigation-evidence-group.service.js";
 import { InvestigationSignalService } from "./investigation-signal.service.js";
 import { InvestigationEvidenceRankingService } from "./investigation-evidence-ranking.service.js";
@@ -55,7 +56,7 @@ export class AlertInvestigationService {
       await this.investigationRepository.findByAlertId(alertId);
 
     if (!investigation) {
-      throw new Error("Alert investigation not found.");
+      throw new NotFoundError("Alert investigation not found.");
     }
 
     const effectiveWindowFrom =
@@ -93,22 +94,22 @@ export class AlertInvestigationService {
       await this.investigationRepository.findByAlertId(alertId);
 
     if (!investigation) {
-      throw new Error("Alert investigation not found.");
+      throw new NotFoundError("Alert investigation not found.");
     }
 
     if (investigation.finalizedAt) {
-      throw new Error("Investigation window is already finalized.");
+      throw new AlertTransitionError(409, "Investigation window is already finalized.");
     }
 
     const from = new Date(windowFrom);
     const to = new Date(windowTo);
 
     if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) {
-      throw new Error("Invalid investigation window.");
+      throw new AlertTransitionError(400, "Invalid investigation window.");
     }
 
     if (from >= to) {
-      throw new Error("Investigation window 'from' must be before 'to'.");
+      throw new AlertTransitionError(400, "Investigation window 'from' must be before 'to'.");
     }
 
     return this.investigationRepository.updateWindow(
@@ -128,7 +129,7 @@ export class AlertInvestigationService {
       await this.investigationRepository.findByAlertId(alertId, client);
 
     if (!investigation) {
-      throw new Error("Alert investigation not found.");
+      throw new NotFoundError("Alert investigation not found.");
     }
 
     if (investigation.finalizedAt) {
@@ -202,7 +203,7 @@ export class AlertInvestigationService {
       throw new Error("Invalid investigation window end.");
     }
 
-    /*
+    /* 
      * Every repository query in this investigation uses the same immutable
      * upper bound. A manual/finalized window may end earlier than the request
      * cutoff, but it can never make the snapshot include later evidence.

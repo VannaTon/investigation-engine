@@ -87,7 +87,11 @@ export async function alertRoutes(
     return alertService.findAll();
   });
 
-  app.get("/v1/alerts/:id", async (request) => {
+  app.get("/v1/alerts/:id", {
+    schema: {
+      params: alertIdParamsSchema,
+    },
+  }, async (request) => {
     const { id } = request.params as {
       id: string;
     };
@@ -329,7 +333,19 @@ export async function alertRoutes(
     },
   );
 
-  app.patch("/v1/alerts/:id/investigation/window", async (request) => {
+  app.patch("/v1/alerts/:id/investigation/window", {
+    schema: {
+      params: alertIdParamsSchema,
+      body: {
+        type: "object",
+        required: ["from", "to"],
+        properties: {
+          from: { type: "string" },
+          to: { type: "string" },
+        },
+      },
+    },
+  }, async (request, reply) => {
     const { id } = request.params as {
       id: string;
     };
@@ -339,6 +355,18 @@ export async function alertRoutes(
       to: string;
     };
 
-    return alertInvestigationService.updateWindow(id, body.from, body.to);
+    try {
+      return await alertInvestigationService.updateWindow(id, body.from, body.to);
+    } catch (error) {
+      if (error instanceof AlertTransitionError || error instanceof NotFoundError) {
+        const statusCode = error instanceof AlertTransitionError ? error.statusCode : 404;
+        return reply.code(statusCode).send({
+          statusCode,
+          error: statusCode === 404 ? "Not Found" : statusCode === 409 ? "Conflict" : "Bad Request",
+          message: error.message,
+        });
+      }
+      throw error;
+    }
   });
 }
