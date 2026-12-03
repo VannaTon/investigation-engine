@@ -8,7 +8,7 @@ import clickhousePlugin from "./plugin/clickhouse.plugin.js";
 import { statsRoute } from "./routes/stats.routes.js";
 import { spanRoute } from "./routes/span.routes.js";
 import { incidentRoute } from "./routes/incident.routes.js";
-import postgresPlugin from "./plugin/postgre.plugin.js";
+import postgresPlugin from "./plugin/postgres.plugin.js";
 import { errorGroupRoute } from "./routes/error-group.routes.js";
 import { investigationRoute } from "./routes/investigation.routes.js";
 import { metricRoute } from "./routes/metric.routes.js";

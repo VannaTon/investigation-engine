@@ -1,5 +1,5 @@
 import type { Investigation } from "../types/investigation.js";
-import { ErrorGroupQueryService } from "./erorr.group.service.js";
+import { ErrorGroupQueryService } from "./error.group.service.js";
 import { LogQueryService } from "./log-query.service.js";
 import { TraceQueryService } from "./trace-query.service.js";
 import { MetricQueryService } from "./metric-query.service.js";

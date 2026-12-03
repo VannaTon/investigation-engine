@@ -1,6 +1,6 @@
 import fp from "fastify-plugin";
 import { clickhouse } from "../config/clickhouse.js";
-import { SchemaInitializer } from "../database/shema.js";
+import { SchemaInitializer } from "../database/schema.js";
 import { initializeApplicationIdentityStorage } from "../database/application-identity-schema.js";
 
 export default fp(async () => {

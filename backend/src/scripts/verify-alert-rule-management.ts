@@ -124,7 +124,7 @@ async function preflight(): Promise<void> {
       assert.equal(event.service, service);
       assert.equal(event.name, metricName);
       const accepted = await metricService.ingest(event);
-      published.add(accepted.evenId);
+      published.add(accepted.eventId);
       return accepted;
     },
   } });
