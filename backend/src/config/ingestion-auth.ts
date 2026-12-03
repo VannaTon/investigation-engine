@@ -1,3 +1,5 @@
+import "dotenv/config";
+
 export type IngestionAuthMode = "required" | "development";
 
 export function readIngestionAuthMode(
