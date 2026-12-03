@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AppShell } from "./components/AppShell";
 import {
   configuredInvestigationDataSource,
+  configuredInvestigationNarrativeDataSource,
   usesFixtureData,
   configuredAlertListDataSource,
   configuredAlertLifecycleDataSource,
@@ -27,24 +28,6 @@ import {
   type AlertListView,
 } from "./lib/alertList";
 
-export function isInvestigationListPath(pathname: string): boolean {
-  return pathname === "/" || pathname === "/investigations" || pathname === "/investigations/";
-}
-
-export function isAlertRulesPath(pathname: string): boolean {
-  return pathname === "/alert-rules" || pathname === "/alert-rules/";
-}
-export function isApplicationsPath(pathname: string): boolean {
-  return pathname === "/applications" || pathname === "/applications/";
-}
-
-
-// Rule management always uses the live API, even when investigation fixtures are selected.
-const configuredAlertRuleDataSource = new HttpAlertRuleDataSource(runtimeConfig.apiBaseUrl);
-const configuredMetricSampleDataSource = new HttpMetricSampleDataSource(runtimeConfig.apiBaseUrl);
-const configuredMetricDiscoveryDataSource = new HttpMetricDiscoveryDataSource(runtimeConfig.apiBaseUrl);
-const configuredApplicationDataSource = new HttpApplicationDataSource(runtimeConfig.apiBaseUrl);
-
 export function alertIdFromPath(pathname: string): string | null {
   if (pathname === "/") return defaultAlertId;
 
@@ -56,6 +39,38 @@ export function alertIdFromPath(pathname: string): string | null {
   } catch {
     return null;
   }
+}
+
+export function isInvestigationListPath(pathname: string): boolean {
+  return pathname === "/" || pathname === "/investigations" || pathname === "/investigations/";
+}
+
+export function isAlertRulesPath(pathname: string): boolean {
+  return pathname === "/alert-rules" || pathname === "/alert-rules/";
+}
+
+export function isApplicationsPath(pathname: string): boolean {
+  return pathname === "/applications" || pathname === "/applications/";
+}
+
+const liveOnlyPages = new Set(["alert-rules", "applications"]);
+
+export function LiveOnlyPage({ page }: { page: "alert-rules" | "applications" }) {
+  const title = page === "alert-rules" ? "Alert Rules" : "Applications";
+  return (
+    <section className="rounded-xl border border-steel bg-surface p-6 shadow-panel">
+      <h1 className="text-xl font-extrabold tracking-tight text-ink">
+        {title} require a live backend
+      </h1>
+      <p className="mt-2 max-w-xl text-sm leading-6 text-slate">
+        {title} read and write to live HTTP APIs. Run with
+        <code>VITE_DATA_SOURCE=http</code> to use these pages.
+      </p>
+      <p className="mt-4 text-sm text-slate">
+        Investigations and evidence views remain available in fixture mode.
+      </p>
+    </section>
+  );
 }
 
 function App() {
@@ -107,39 +122,58 @@ function App() {
     setLocationSearch(separator === -1 ? "" : nextHref.slice(separator));
   }
 
-  const listPage = isInvestigationListPath(pathname);
-  const rulePage = isAlertRulesPath(pathname);
-  const applicationPage = isApplicationsPath(pathname);
+  const routedPathname =
+    usesFixtureData && liveOnlyPages.has(pathname.replace(/\/+$/, ""))
+      ? "/investigations"
+      : pathname;
+
+  const effectiveListPage = isInvestigationListPath(routedPathname);
+  const effectiveRulePage = isAlertRulesPath(routedPathname);
+  const effectiveApplicationPage = isApplicationsPath(routedPathname);
+
   const workspaceView = alertListViewFromSearch(locationSearch);
   const workspaceHref = alertListHref(workspaceView);
+
+  const configuredAlertRuleDataSource = new HttpAlertRuleDataSource(runtimeConfig.apiBaseUrl);
+  const configuredMetricSampleDataSource = new HttpMetricSampleDataSource(runtimeConfig.apiBaseUrl);
+  const configuredMetricDiscoveryDataSource = new HttpMetricDiscoveryDataSource(runtimeConfig.apiBaseUrl);
+  const configuredApplicationDataSource = new HttpApplicationDataSource(runtimeConfig.apiBaseUrl);
+
   return (
     <AppShell
-      activeProduct={applicationPage ? "applications" : rulePage ? "alert-rules" : "investigations"}
+      activeProduct={effectiveApplicationPage ? "applications" : effectiveRulePage ? "alert-rules" : "investigations"}
       investigationHref={workspaceHref}
-      currentAlertId={listPage || rulePage || applicationPage ? null : alertId}
-      showInvestigationNavigation={!listPage && !rulePage && !applicationPage && alertId !== null}
-      pageTitle={applicationPage ? "Applications" : rulePage ? "Alert rules" : listPage ? "Investigations" : "Investigation detail"}
-      fixtureOptions={usesFixtureData && !listPage && !rulePage && !applicationPage ? fixtureOptions : []}
+      currentAlertId={effectiveListPage || effectiveRulePage || effectiveApplicationPage ? null : alertId}
+      showInvestigationNavigation={!effectiveListPage && !effectiveRulePage && !effectiveApplicationPage && alertId !== null}
+      pageTitle={effectiveApplicationPage ? "Applications" : effectiveRulePage ? "Alert rules" : effectiveListPage ? "Investigations" : "Investigation detail"}
+      fixtureOptions={usesFixtureData && !effectiveListPage && !effectiveRulePage && !effectiveApplicationPage ? fixtureOptions : []}
       onSelectFixture={navigateToInvestigation}
     >
-      {applicationPage ? <ApplicationsPage dataSource={configuredApplicationDataSource} apiBaseUrl={runtimeConfig.apiBaseUrl} />
-        : rulePage ? <AlertRulesPage dataSource={configuredAlertRuleDataSource} applicationDataSource={configuredApplicationDataSource}
-          sampleDataSource={configuredMetricSampleDataSource} discoveryDataSource={configuredMetricDiscoveryDataSource} /> : listPage ? <InvestigationsPage
-        dataSource={configuredAlertListDataSource}
-        initialView={workspaceView}
-        onViewChange={updateWorkspaceView}
-      /> : <InvestigationPage
-        key={`${alertId}-${liveDetail ? "live" : usesFixtureData ? "fixture" : "api"}`}
-        alertId={alertId}
-        returnHref={workspaceHref}
-        dataSource={liveDetail ? liveInvestigationDataSource : configuredInvestigationDataSource}
-        lifecycleDataSource={liveDetail || !usesFixtureData ? configuredAlertLifecycleDataSource : undefined}
-        onOpenDefault={
-          usesFixtureData
-            ? () => navigateToInvestigation(defaultAlertId)
-            : undefined
-        }
-      />}
+      {effectiveApplicationPage ? (
+        usesFixtureData ? <LiveOnlyPage page="applications" /> : <ApplicationsPage dataSource={configuredApplicationDataSource} apiBaseUrl={runtimeConfig.apiBaseUrl} />
+      ) : effectiveRulePage ? (
+        usesFixtureData ? <LiveOnlyPage page="alert-rules" /> : <AlertRulesPage dataSource={configuredAlertRuleDataSource} applicationDataSource={configuredApplicationDataSource} sampleDataSource={configuredMetricSampleDataSource} discoveryDataSource={configuredMetricDiscoveryDataSource} />
+      ) : effectiveListPage ? (
+        <InvestigationsPage
+          dataSource={configuredAlertListDataSource}
+          initialView={workspaceView}
+          onViewChange={updateWorkspaceView}
+        />
+      ) : (
+        <InvestigationPage
+          key={`${alertId}-${liveDetail ? "live" : usesFixtureData ? "fixture" : "api"}`}
+          alertId={alertId}
+          returnHref={workspaceHref}
+          dataSource={liveDetail ? liveInvestigationDataSource : configuredInvestigationDataSource}
+          narrativeDataSource={configuredInvestigationNarrativeDataSource}
+          lifecycleDataSource={liveDetail || !usesFixtureData ? configuredAlertLifecycleDataSource : undefined}
+          onOpenDefault={
+            usesFixtureData
+              ? () => navigateToInvestigation(defaultAlertId)
+              : undefined
+          }
+        />
+      )}
     </AppShell>
   );
 }
