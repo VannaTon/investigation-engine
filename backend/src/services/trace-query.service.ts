@@ -33,7 +33,7 @@ export class TraceQueryService {
     return this.traceTreeService.build(spans);
   }
   async save(span: Span & { applicationId: string }) {
-    this.repository.save(span);
+    await this.repository.save(span);
   }
 
   async findMany(applicationId: string, traceIds: string[]) {

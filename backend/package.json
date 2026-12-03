@@ -5,7 +5,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --import tsx --test --test-concurrency=1 src/tests/*.test.ts",
     "dev": "tsx watch src/server.ts",
     "dev:stack": "tsx src/scripts/local-dev-stack.ts",
     "worker": "tsx watch src/worker/server.ts",

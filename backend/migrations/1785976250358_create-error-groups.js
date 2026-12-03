@@ -62,11 +62,6 @@ export const up = (pgm) => {
       notNull: true,
       default: pgm.func("current_timestamp"),
     },
-    normalized_message: {
-      type: "text",
-      notNull: true,
-    },
-
     normalizer_version: {
       type: "integer",
       notNull: true,

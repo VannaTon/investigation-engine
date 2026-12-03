@@ -6,10 +6,10 @@ export class MetricService {
   constructor(private readonly publisher: MetricsPublisher) {}
 
   async ingest(event: ApplicationTelemetry<MetricEvent>) {
-    const evenId = await this.publisher.publish(event);
+    const eventId = await this.publisher.publish(event);
     return {
-      acceptd: true,
-      evenId,
+      accepted: true,
+      eventId,
     };
   }
 }

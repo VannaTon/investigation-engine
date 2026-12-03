@@ -14,7 +14,12 @@ import type { Alert } from "../types/alert.js";
 import type { InvestigationCauseCandidateFacts } from "../types/investigation-cause-candidate-facts.js";
 import type { InvestigationCauseCandidateRank } from "../types/investigation-cause-candidate-rank.js";
 import type { InvestigationResponseV1 } from "../types/investigation-response.js";
+import { LOCAL_DEVELOPMENT_APPLICATION_ID } from "../types/application.js";
 import type { TraceNode } from "../types/trace-tree.js";
+
+// Deprecated: superseded by scripts in backend/examples/otel-http-json-demo/scripts/
+// This script is retained for reference but may not work with current auth
+// and application-scoping contracts without the fixes applied below.
 
 interface DemoResult {
   event: "otel_http_json_demo_verified";
@@ -444,7 +449,10 @@ async function verify(): Promise<VerificationIdentifiers> {
   assert.equal(demo.pendingMessages, 0);
 
   const tree = await requestJson<TraceNode[]>(
-    "/v1/traces/" + encodeURIComponent(demo.errorTraceId),
+    "/v1/traces/" +
+      encodeURIComponent(demo.errorTraceId) +
+      "?applicationId=" +
+      LOCAL_DEVELOPMENT_APPLICATION_ID,
   );
   const spans = validateErrorTrace(tree, demo.errorTraceId);
   const window = traceWindow(spans);
@@ -457,6 +465,7 @@ async function verify(): Promise<VerificationIdentifiers> {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
+        applicationId: LOCAL_DEVELOPMENT_APPLICATION_ID,
         name: "Gateway request failure detected",
         type: "metric_threshold",
         enabled: true,
