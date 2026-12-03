@@ -8,15 +8,19 @@ const applicationQueryOptions = {
     querystring: {
       type: "object",
       required: ["applicationId"],
-      properties: { applicationId: { type: "string", minLength: 1 } },
+      properties: { applicationId: { type: "string", format: "uuid" } },
     },
   },
 } as const;
 
 export async function errorGroupRoute(app: FastifyInstance) {
-  app.get<{ Querystring: { applicationId: string } }>("/v1/errors/groups", applicationQueryOptions, async (request) => {
-    return errorGroupQueryService.findAll(request.query.applicationId);
-  });
+  app.get<{ Querystring: { applicationId: string } }>(
+    "/v1/errors/groups",
+    applicationQueryOptions,
+    async (request) => {
+      return errorGroupQueryService.findAll(request.query.applicationId);
+    },
+  );
 
   app.get<{
     Params: { fingerprint: string };
@@ -34,7 +38,6 @@ export async function errorGroupRoute(app: FastifyInstance) {
       fingerprint: string;
     };
     Querystring: { applicationId: string };
-
     Body: {
       status: ErrorGroupStatus;
     };

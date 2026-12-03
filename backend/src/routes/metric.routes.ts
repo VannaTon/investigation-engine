@@ -32,7 +32,7 @@ export async function metricRoute(
   const applicationQuerySchema = {
     type: "object",
     required: ["applicationId"],
-    properties: { applicationId: { type: "string", minLength: 1 } },
+    properties: { applicationId: { type: "string", format: "uuid" } },
   } as const;
 
   app.get<{ Querystring: MetricQuery }>("/v1/metrics", {
