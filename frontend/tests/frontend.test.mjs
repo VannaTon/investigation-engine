@@ -1026,7 +1026,7 @@ test("sidebar progressively reveals investigation navigation groups", async () =
   assert.match(initialText, /Investigations/);
   assert.match(initialText, /Overview/);
   assert.match(initialText, /Where to start/);
-  assert.match(initialText, /AI explanation/);
+  assert.doesNotMatch(initialText, /AI explanation/);
   assert.doesNotMatch(initialText, /Finding priority/);
   assert.doesNotMatch(initialText, /Grouped evidence/);
 
@@ -1082,12 +1082,12 @@ const evidenceNavigationProps = (overrides = {}) => ({
 });
 
 test("evidence navigation consolidates groups while preserving the complete ordered anchor inventory", () => {
-  const ids = ["overview", "candidate-ranking", "ai-explanation", "evidence-priority", "trace-path", "findings", "timeline", "evidence-groups", "relationships", "telemetry", "integrity"];
+  const ids = ["overview", "candidate-ranking", "evidence-priority", "trace-path", "findings", "timeline", "evidence-groups", "relationships", "telemetry", "integrity"];
   assert.deepEqual(sidebarModule.investigationSectionIds, ids);
   assert.equal(new Set(sidebarModule.investigationSectionIds).size, ids.length);
   assert.deepEqual(sidebarModule.investigationSectionGroups.map(group => [group.id, group.label, group.defaultExpanded]), [["investigation", "Investigation", true], ["evidence", "Evidence", false]]);
-  assert.deepEqual(sidebarModule.investigationSectionGroups[0].items.map(item => item.id), ["candidate-ranking", "ai-explanation"]);
-  assert.deepEqual(sidebarModule.investigationSectionGroups[1].items.map(item => item.id), ids.slice(3));
+  assert.deepEqual(sidebarModule.investigationSectionGroups[0].items.map(item => item.id), ["candidate-ranking"]);
+  assert.deepEqual(sidebarModule.investigationSectionGroups[1].items.map(item => item.id), ids.slice(2));
   for (const id of ids) assert.equal(appShellModule.investigationSectionIdFromHash(`#${id}`), id);
   assert.equal(appShellModule.investigationSectionIdFromHash("#deep-evidence"), null);
 });
@@ -1605,21 +1605,12 @@ test("section navigation preserves stable targets through collapsed groups", asy
   const candidateLink = renderer.root
     .findAllByType("a")
     .find((link) => link.props.href === "#candidate-ranking");
-  const narrativeLink = renderer.root
-    .findAllByType("a")
-    .find((link) => link.props.href === "#ai-explanation");
   assert.ok(candidateLink);
-  assert.ok(narrativeLink);
 
   await act(async () => {
     candidateLink.props.onClick();
   });
   assert.equal(candidateLink.props["aria-current"], "location");
-
-  await act(async () => {
-    narrativeLink.props.onClick();
-  });
-  assert.equal(narrativeLink.props["aria-current"], "location");
 
   const evidenceToggle = renderer.root
     .findAllByType("button")
@@ -1688,7 +1679,6 @@ test("ready investigation renders every sidebar target with ranking before AI", 
     for (const id of [
       "overview",
       "candidate-ranking",
-      "ai-explanation",
       "evidence-priority",
       "findings",
       "timeline",
@@ -1700,8 +1690,7 @@ test("ready investigation renders every sidebar target with ranking before AI", 
     ]) {
       assert.match(text, new RegExp(`"id":"${id}"`));
     }
-    assert.ok(text.indexOf('"id":"candidate-ranking"') < text.indexOf('"id":"ai-explanation"'));
-    assert.ok(text.indexOf('"id":"ai-explanation"') < text.indexOf('"id":"evidence-priority"'));
+    assert.ok(text.indexOf('"id":"candidate-ranking"') < text.indexOf('"id":"evidence-priority"'));
     assert.ok(text.indexOf('"id":"telemetry"') < text.indexOf('"id":"integrity"'));
     assert.equal(narrativeCalls, 0);
   } finally {

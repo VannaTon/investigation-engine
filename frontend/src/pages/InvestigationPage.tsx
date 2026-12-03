@@ -9,7 +9,6 @@ import { EvidenceStory } from "../components/EvidenceStory";
 import { FindingsTimeline } from "../components/FindingsTimeline";
 import { IntegrityIssues } from "../components/IntegrityIssues";
 import { InvestigationOverview } from "../components/InvestigationOverview";
-import { InvestigationNarrativePanel } from "../components/InvestigationNarrativePanel";
 import { RelatedEvidence } from "../components/RelatedEvidence";
 import { StructuralSignals } from "../components/StructuralSignals";
 import { TraceTree } from "../components/TraceTree";
@@ -20,7 +19,6 @@ import {
   InvalidInvestigationResponseError,
 } from "../data/investigationErrors";
 import type { InvestigationDataSource } from "../data/investigationDataSource";
-import type { InvestigationNarrativeDataSource } from "../data/investigationNarrativeDataSource";
 import { findingDomId } from "../lib/correlations";
 import type { ExactSpanReference } from "../lib/exactSpanLogs";
 import {
@@ -56,7 +54,6 @@ interface InvestigationPageProps {
   alertId: string | null;
   returnHref?: string;
   dataSource: InvestigationDataSource;
-  narrativeDataSource: InvestigationNarrativeDataSource;
   lifecycleDataSource?: AlertLifecycleDataSource | undefined;
   onOpenDefault?: () => void;
 }
@@ -112,7 +109,6 @@ export function InvestigationPage({
   alertId,
   returnHref = "/investigations",
   dataSource,
-  narrativeDataSource,
   lifecycleDataSource,
   onOpenDefault,
 }: InvestigationPageProps) {
@@ -287,41 +283,47 @@ export function InvestigationPage({
 
   if (state.status === "loading") {
     return (
-      <><BackToInvestigations href={returnHref} /><section
-        className="rounded-xl border border-steel bg-surface p-6 shadow-panel"
-        aria-busy="true"
-        aria-live="polite"
-      >
-        <p className="text-sm font-semibold text-slate">Loading investigation…</p>
-      </section></>
+      <>
+        <BackToInvestigations href={returnHref} />
+        <section
+          className="rounded-xl border border-steel bg-surface p-6 shadow-panel"
+          aria-busy="true"
+          aria-live="polite"
+        >
+          <p className="text-sm font-semibold text-slate">Loading investigation…</p>
+        </section>
+      </>
     );
   }
 
   if (state.status === "not-found") {
     return (
-      <><BackToInvestigations href={returnHref} /><section className="rounded-xl border border-steel bg-surface p-6 shadow-panel">
-        <SearchX className="h-7 w-7 text-slate" aria-hidden="true" />
-        <h1 className="mt-4 text-xl font-extrabold tracking-tight text-ink">
-          Investigation not found.
-        </h1>
-        <p className="mt-2 max-w-xl text-sm leading-6 text-slate">
-          {state.alertId
-            ? "No investigation matches this alert ID."
-            : "Choose an investigation from the list."}
-        </p>
-        {state.alertId && (
-          <p className="mt-2 break-all font-mono text-xs text-slate">{state.alertId}</p>
-        )}
-        {onOpenDefault && (
-          <button
-            type="button"
-            onClick={onOpenDefault}
-            className="mt-5 rounded-md bg-ink px-3.5 py-2 text-sm font-bold text-white hover:bg-ink/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-          >
-            Open resolved example
-          </button>
-        )}
-      </section></>
+      <>
+        <BackToInvestigations href={returnHref} />
+        <section className="rounded-xl border border-steel bg-surface p-6 shadow-panel">
+          <SearchX className="h-7 w-7 text-slate" aria-hidden="true" />
+          <h1 className="mt-4 text-xl font-extrabold tracking-tight text-ink">
+            Investigation not found.
+          </h1>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-slate">
+            {state.alertId
+              ? "No investigation matches this alert ID."
+              : "Choose an investigation from the list."}
+          </p>
+          {state.alertId && (
+            <p className="mt-2 break-all font-mono text-xs text-slate">{state.alertId}</p>
+          )}
+          {onOpenDefault && (
+            <button
+              type="button"
+              onClick={onOpenDefault}
+              className="mt-5 rounded-md bg-ink px-3.5 py-2 text-sm font-bold text-white hover:bg-ink/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            >
+              Open resolved example
+            </button>
+          )}
+        </section>
+      </>
     );
   }
 
@@ -329,21 +331,24 @@ export function InvestigationPage({
     const copy = failureCopy(state);
 
     return (
-      <><BackToInvestigations href={returnHref} /><section
-        className="rounded-xl border border-steel bg-surface p-6 shadow-panel"
-        role="alert"
-      >
-        <h1 className="text-lg font-extrabold text-ink">{copy.heading}</h1>
-        <p className="mt-2 max-w-xl text-sm leading-6 text-slate">{copy.detail}</p>
-        <button
-          type="button"
-          onClick={() => setRequestVersion((version) => version + 1)}
-          className="mt-5 inline-flex items-center gap-2 rounded-md bg-ink px-3.5 py-2 text-sm font-bold text-white hover:bg-ink/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      <>
+        <BackToInvestigations href={returnHref} />
+        <section
+          className="rounded-xl border border-steel bg-surface p-6 shadow-panel"
+          role="alert"
         >
-          <RefreshCw className="h-4 w-4" aria-hidden="true" />
-          Try again
-        </button>
-      </section></>
+          <h1 className="text-lg font-extrabold text-ink">{copy.heading}</h1>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-slate">{copy.detail}</p>
+          <button
+            type="button"
+            onClick={() => setRequestVersion((version) => version + 1)}
+            className="mt-5 inline-flex items-center gap-2 rounded-md bg-ink px-3.5 py-2 text-sm font-bold text-white hover:bg-ink/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          >
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            Try again
+          </button>
+        </section>
+      </>
     );
   }
 
@@ -466,26 +471,6 @@ export function InvestigationPage({
         investigationSource={dataSource}
         onUpdated={(next) => setState({ status: "ready", investigation: next })}
       />}
-      <InvestigationNarrativePanel
-        alertId={investigation.alert.id}
-        dataSource={narrativeDataSource}
-        candidates={investigation.causeCandidates}
-        facts={investigation.causeCandidateFacts}
-        ranks={investigation.causeCandidateRanks}
-        findings={investigation.findings}
-        signals={investigation.signals}
-        onNavigateFinding={(findingId) => {
-          openFindingReview(findingId);
-        }}
-        onNavigateSignal={(signalId) => {
-          setSelectedSignalId(signalId);
-          setSelectedCandidateId(null);
-          clearManagedReviewLocation();
-          setSelectedEvidenceGroupId(null);
-          setSelectedCorrelationId(null);
-          setOpenDetailSection("structural-signals");
-        }}
-      />
       <EvidenceStory
         ranks={investigation.evidenceRanks}
         findings={investigation.findings}
@@ -676,8 +661,3 @@ export function InvestigationPage({
     </>
   );
 }
-
-
-
-
-

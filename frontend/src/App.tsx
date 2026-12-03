@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { AppShell } from "./components/AppShell";
 import {
   configuredInvestigationDataSource,
-  configuredInvestigationNarrativeDataSource,
   usesFixtureData,
   configuredAlertListDataSource,
   configuredAlertLifecycleDataSource,
@@ -134,7 +133,6 @@ function App() {
         alertId={alertId}
         returnHref={workspaceHref}
         dataSource={liveDetail ? liveInvestigationDataSource : configuredInvestigationDataSource}
-        narrativeDataSource={configuredInvestigationNarrativeDataSource}
         lifecycleDataSource={liveDetail || !usesFixtureData ? configuredAlertLifecycleDataSource : undefined}
         onOpenDefault={
           usesFixtureData
