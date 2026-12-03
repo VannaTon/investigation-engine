@@ -11,7 +11,6 @@ import {
   LayoutDashboard,
   KeyRound,
   ListOrdered,
-  MessageSquareText,
   Network,
   PanelLeftClose,
   PanelLeftOpen,
@@ -45,7 +44,6 @@ export const investigationSectionGroups: InvestigationSectionGroup[] = [
     defaultExpanded: true,
     items: [
       { id: "candidate-ranking", label: "Where to start", Icon: ListOrdered },
-      { id: "ai-explanation", label: "AI explanation", Icon: MessageSquareText },
     ],
   },
   {
@@ -401,5 +399,3 @@ export function AppSidebar({
     </aside>
   );
 }
-
-
