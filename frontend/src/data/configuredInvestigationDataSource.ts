@@ -2,9 +2,7 @@ import { runtimeConfig } from "../config/runtimeConfig";
 import { HttpAlertLifecycleDataSource } from "./alertLifecycleDataSource";
 import { HttpAlertListDataSource } from "./alertListDataSource";
 import { HttpInvestigationDataSource } from "./httpInvestigationDataSource";
-import { HttpInvestigationNarrativeDataSource } from "./investigationNarrativeDataSource";
 import { fixtureAlertListDataSource } from "./fixtureAlertListDataSource";
-import { fixtureInvestigationNarrativeDataSource } from "./fixtureInvestigationNarrativeDataSource";
 import {
   fixtureInvestigationDataSource,
   type InvestigationDataSource,
@@ -25,6 +23,3 @@ export const configuredInvestigationDataSource: InvestigationDataSource =
   usesFixtureData
     ? fixtureInvestigationDataSource
     : new HttpInvestigationDataSource(runtimeConfig.apiBaseUrl);
-export const configuredInvestigationNarrativeDataSource = usesFixtureData
-  ? fixtureInvestigationNarrativeDataSource
-  : new HttpInvestigationNarrativeDataSource(runtimeConfig.apiBaseUrl);
