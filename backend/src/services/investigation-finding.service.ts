@@ -43,12 +43,13 @@ export class InvestigationFindingService {
           metric.name === metricName &&
           this.matchesThreshold(metric.value, threshold, operator),
       )
-      .map((metric) => ({
+      .map((metric, index) => ({
         id: this.createId([
           "metric_threshold",
           metric.service,
           metric.name,
           metric.timestamp,
+          index.toString(),
         ]),
         type: "metric_threshold",
         severity: this.severityService.forMetricThreshold(),
@@ -61,13 +62,14 @@ export class InvestigationFindingService {
   createLogFindings(logs: LogEvent[]): InvestigationFinding[] {
     return logs
       .filter((log) => log.level === "error")
-      .map((log) => ({
+      .map((log, index) => ({
         id: this.createId([
           "log_error",
           log.service,
           log.timestamp,
           log.traceId ?? "no-trace",
           log.spanId ?? "no-span",
+          index.toString(),
         ]),
         type: "log_error",
         severity: this.severityService.forLog(log.level),
@@ -85,11 +87,17 @@ export class InvestigationFindingService {
 
   createTraceFindings(traces: TraceNode[]): InvestigationFinding[] {
     const findings: InvestigationFinding[] = [];
+    let errorIndex = 0;
 
     const visit = (node: TraceNode) => {
       if (node.status === "error") {
         findings.push({
-          id: this.createId(["trace_error", node.traceId, node.spanId]),
+          id: this.createId([
+            "trace_error",
+            node.traceId,
+            node.spanId,
+            errorIndex.toString(),
+          ]),
           type: "trace_error",
           severity: this.severityService.forTrace(node.status),
           timestamp: node.startTime,
@@ -98,6 +106,7 @@ export class InvestigationFindingService {
           traceId: node.traceId,
           spanId: node.spanId,
         });
+        errorIndex++;
       }
 
       for (const child of node.children) {
