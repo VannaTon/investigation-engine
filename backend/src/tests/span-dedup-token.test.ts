@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SpanRepository } from "../repository/span.repository.js";
 import type { Span } from "../types/span.js";
 import type { ApplicationTelemetry } from "../types/application.js";
+import { SpanRepository } from "../repository/span.repository.js";
 import { spanInsertDeduplicationToken } from "../worker/processor/span.processor.js";
 
 const span: ApplicationTelemetry<Span> = {
@@ -23,15 +23,40 @@ test("spanInsertDeduplicationToken produces deterministic token", () => {
   assert.equal(token, "spans:span-workers:1788396857684-0");
 });
 
-test("SpanRepository.save accepts dedup token option and passes it through", async () => {
-  const repository = new SpanRepository();
+test("SpanRepository.save passes deduplication token via clickhouse_settings", async () => {
+  const calls: Array<{ table: string; clickhouse_settings?: unknown }> = [];
+  const mockInsertClient = {
+    insert: async (args: { table: string; clickhouse_settings?: unknown }) => {
+      calls.push(args);
+    },
+  } as never;
 
-  // Both calls should complete without throwing
+  const repository = new SpanRepository(mockInsertClient as never);
+
   await repository.save(span, {
     deduplicationToken: spanInsertDeduplicationToken("msg-1"),
   });
 
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]!.table, "spans");
+  assert.deepEqual(calls[0]!.clickhouse_settings, {
+    insert_deduplication_token: "spans:span-workers:msg-1",
+  });
+});
+
+test("SpanRepository.save omits clickhouse_settings when no dedup token", async () => {
+  const calls: Array<{ table: string; clickhouse_settings?: unknown }> = [];
+  const mockInsertClient = {
+    insert: async (args: { table: string; clickhouse_settings?: unknown }) => {
+      calls.push(args);
+    },
+  } as never;
+
+  const repository = new SpanRepository(mockInsertClient as never);
+
   await repository.save(span);
 
-  assert.ok(true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]!.table, "spans");
+  assert.equal(calls[0]!.clickhouse_settings, undefined);
 });
