@@ -62,14 +62,29 @@ export class MetricAlertEvaluator {
       return;
     }
 
-    await this.alertService.create({
-      ruleId: rule.id,
-      applicationId: rule.applicationId,
-      title: rule.name,
-      message: `${config.metricName} exceeded threshold ${config.threshold}`,
-      service: config.service,
-      startedAt: now.toISOString(),
-    });
+    try {
+      await this.alertService.create({
+        ruleId: rule.id,
+        applicationId: rule.applicationId,
+        title: rule.name,
+        message: `${config.metricName} exceeded threshold ${config.threshold}`,
+        service: config.service,
+        startedAt: now.toISOString(),
+      });
+    } catch (error) {
+      // A concurrent evaluation or replay may have already created an active
+      // alert for this rule. The partial unique index on
+      // alerts(rule_id) WHERE status IN ('firing', 'acknowledged') prevents
+      // duplicates at the database level; treat the unique violation as
+      // idempotent and re-check for an existing alert.
+      if (error instanceof Error && error.message.includes("23505")) {
+        const rechecked = await this.alertService.findActiveByRuleId(rule.id);
+        if (rechecked) {
+          return;
+        }
+      }
+      throw error;
+    }
   }
   async evaluate(metric: ApplicationTelemetry<MetricEvent>, now: Date = new Date()): Promise<void> {
     const rules = await this.alertRuleRepository.findEnabled(metric.applicationId);
