@@ -35,13 +35,15 @@ export class AlertRecoveryEvaluator {
       now.getTime() - ruleConfig.recoveryWindowMinutes * 60 * 1000,
     );
 
-    const metrics = await this.metricRepository.findForAlertRecovery(
+    const metricsResult = await this.metricRepository.findForAlertRecovery(
       alert.applicationId,
       ruleConfig.metricName,
       ruleConfig.service!,
       from.toISOString(),
       now.toISOString(),
     );
+
+    const metrics = metricsResult.data;
 
     if (metrics.length === 0) {
       return;

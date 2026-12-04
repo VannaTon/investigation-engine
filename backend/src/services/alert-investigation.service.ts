@@ -11,7 +11,6 @@ import { AlertRuleRepository } from "../repository/alert-rule.repository.js";
 import type { MetricThresholdRuleConfig } from "../types/alert.js";
 import { InvestigationCorrelationService } from "./investigation-correlation.service.js";
 import { NotFoundError } from "../error/not-found.error.js";
-import { AlertTransitionError } from "../error/alert-transition.error.js";
 import { InvestigationEvidenceGroupService } from "./investigation-evidence-group.service.js";
 import { InvestigationSignalService } from "./investigation-signal.service.js";
 import { InvestigationEvidenceRankingService } from "./investigation-evidence-ranking.service.js";
@@ -19,6 +18,7 @@ import { InvestigationIntegrityService } from "./investigation-integrity.service
 import { InvestigationCauseCandidateService } from "./investigation-cause-candidate.service.js";
 import { InvestigationCauseCandidateFactsService } from "./investigation-cause-candidate-facts.service.js";
 import { InvestigationCauseCandidateRankingService } from "./investigation-cause-candidate-ranking.service.js";
+import type { TraceNode } from "../types/trace-tree.js";
 import type { InvestigationResponseV1 } from "../types/investigation-response.js";
 
 export class AlertInvestigationService {
@@ -56,7 +56,7 @@ export class AlertInvestigationService {
       await this.investigationRepository.findByAlertId(alertId);
 
     if (!investigation) {
-      throw new NotFoundError("Alert investigation not found.");
+      throw new Error("Alert investigation not found.");
     }
 
     const effectiveWindowFrom =
@@ -94,22 +94,22 @@ export class AlertInvestigationService {
       await this.investigationRepository.findByAlertId(alertId);
 
     if (!investigation) {
-      throw new NotFoundError("Alert investigation not found.");
+      throw new Error("Alert investigation not found.");
     }
 
     if (investigation.finalizedAt) {
-      throw new AlertTransitionError(409, "Investigation window is already finalized.");
+      throw new Error("Investigation window is already finalized.");
     }
 
     const from = new Date(windowFrom);
     const to = new Date(windowTo);
 
     if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) {
-      throw new AlertTransitionError(400, "Invalid investigation window.");
+      throw new Error("Invalid investigation window.");
     }
 
     if (from >= to) {
-      throw new AlertTransitionError(400, "Investigation window 'from' must be before 'to'.");
+      throw new Error("Investigation window 'from' must be before 'to'.");
     }
 
     return this.investigationRepository.updateWindow(
@@ -129,7 +129,7 @@ export class AlertInvestigationService {
       await this.investigationRepository.findByAlertId(alertId, client);
 
     if (!investigation) {
-      throw new NotFoundError("Alert investigation not found.");
+      throw new Error("Alert investigation not found.");
     }
 
     if (investigation.finalizedAt) {
@@ -203,7 +203,7 @@ export class AlertInvestigationService {
       throw new Error("Invalid investigation window end.");
     }
 
-    /* 
+    /*
      * Every repository query in this investigation uses the same immutable
      * upper bound. A manual/finalized window may end earlier than the request
      * cutoff, but it can never make the snapshot include later evidence.
@@ -227,16 +227,44 @@ export class AlertInvestigationService {
       )
     ).flat();
 
-    const [metrics, logs] = await Promise.all([
-      this.metricRepository.findForInvestigation(alert.applicationId, alert.service, from, to),
-      this.logRepository.findRelevantForInvestigation(
-        alert.applicationId,
-        alert.service,
-        traceIds,
-        from,
-        to,
-      ),
+    // Collect unique services involved in traces (recursively from trace tree),
+    // plus the alert's own service, so metrics for downstream/upstream
+    // dependencies are included in the investigation.
+    const collectServices = (spans: TraceNode[]): Set<string> => {
+      const services = new Set<string>();
+      for (const span of spans) {
+        services.add(span.service);
+        if (span.children && span.children.length > 0) {
+          for (const childService of collectServices(span.children)) {
+            services.add(childService);
+          }
+        }
+      }
+      return services;
+    };
+
+    const involvedServices = new Set([
+      alert.service,
+      ...collectServices(traces),
     ]);
+
+    const metricsResults = await Promise.all(
+      Array.from(involvedServices).map((svc) =>
+        this.metricRepository.findForInvestigation(alert.applicationId, svc, from, to),
+      ),
+    );
+    const metrics = metricsResults.flatMap((r) => r.data);
+    const metricsTruncated = metricsResults.some((r) => r.hasMore);
+
+    const logsResult = await this.logRepository.findRelevantForInvestigation(
+      alert.applicationId,
+      alert.service,
+      traceIds,
+      from,
+      to,
+    );
+    const logs = logsResult.data;
+    const logsTruncated = logsResult.hasMore;
     if (rule.type !== "metric_threshold") {
       throw new Error(
         "Unsupported alert rule type for investigation findings.",
@@ -353,6 +381,8 @@ export class AlertInvestigationService {
       causeCandidates,
       causeCandidateFacts,
       causeCandidateRanks,
+      metricsTruncated,
+      logsTruncated,
     };
   }
 }

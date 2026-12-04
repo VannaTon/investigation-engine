@@ -52,6 +52,8 @@ const investigation: InvestigationResponseV1 = {
   metrics: [],
   logs: [],
   traces: [],
+  metricsTruncated: false,
+  logsTruncated: false,
   summary: {
     servicesInvolved: ["postgres", "redis"],
     errorSpans: 2,

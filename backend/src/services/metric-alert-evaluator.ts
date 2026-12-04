@@ -38,13 +38,15 @@ export class MetricAlertEvaluator {
   ): Promise<void> {
     const from = new Date(now.getTime() - config.windowMinutes * 60 * 1000);
 
-    const metrics = await this.metricRepository.findForAlertEvaluation(
+    const metricsResult = await this.metricRepository.findForAlertEvaluation(
       rule.applicationId,
       config.metricName,
       config.service,
       from.toISOString(),
       now.toISOString(),
     );
+
+    const metrics = metricsResult.data;
 
     const triggered = metrics.some((metric) =>
       this.matchesCondition(metric, config),

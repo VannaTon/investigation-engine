@@ -185,7 +185,8 @@ export class LogRepository {
     service: string,
     from: string,
     to: string,
-  ): Promise<LogEvent[]> {
+  ): Promise<{ data: LogEvent[]; hasMore: boolean }> {
+    const limit = 500;
     const result = await clickhouse.query({
       query: `
       SELECT *
@@ -195,20 +196,26 @@ export class LogRepository {
         AND timestamp >= parseDateTime64BestEffort({from:String})
         AND timestamp <= parseDateTime64BestEffort({to:String})
       ORDER BY timestamp ASC
-      LIMIT 500;
+      LIMIT {limit:UInt32};
     `,
       query_params: {
         applicationId,
         service,
         from,
         to,
+        limit: limit + 1,
       },
       format: "JSONEachRow",
     });
 
     const rows = await result.json<LogRecord>();
+    const events = rows.map((row) => this.mapToLogEvent(row));
+    const hasMore = events.length > limit;
+    if (hasMore) {
+      events.pop();
+    }
 
-    return rows.map((row) => this.mapToLogEvent(row));
+    return { data: events, hasMore };
   }
 
   async findRelevantForInvestigation(
@@ -217,7 +224,8 @@ export class LogRepository {
     incidentTraceIds: string[],
     from: string,
     to: string,
-  ): Promise<LogEvent[]> {
+  ): Promise<{ data: LogEvent[]; hasMore: boolean }> {
+    const limit = 500;
     const result = await clickhouse.query({
       query: `
       SELECT *
@@ -230,7 +238,7 @@ export class LogRepository {
         AND timestamp >= parseDateTime64BestEffort({from:String})
         AND timestamp <= parseDateTime64BestEffort({to:String})
       ORDER BY timestamp ASC
-      LIMIT 500;
+      LIMIT {limit:UInt32};
     `,
       query_params: {
         applicationId,
@@ -238,13 +246,19 @@ export class LogRepository {
         incidentTraceIds,
         from,
         to,
+        limit: limit + 1,
       },
       format: "JSONEachRow",
     });
 
     const rows = await result.json<LogRecord>();
+    const events = rows.map((row) => this.mapToLogEvent(row));
+    const hasMore = events.length > limit;
+    if (hasMore) {
+      events.pop();
+    }
 
-    return rows.map((row) => this.mapToLogEvent(row));
+    return { data: events, hasMore };
   }
 
   async findByFingerprint(

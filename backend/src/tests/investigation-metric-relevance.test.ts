@@ -58,6 +58,7 @@ try {
     from: "2026-08-15T05:50:00.000Z",
     applicationId: LOCAL_DEVELOPMENT_APPLICATION_ID,
     to: "2026-08-15T06:30:00.000Z",
+    limit: 501,
   });
 } finally {
   queryTarget.query = originalQuery;
@@ -109,7 +110,7 @@ async function investigate(
     new Date("2026-08-15T06:30:00.000Z"),
   );
 
-  assert.deepEqual(queryLog.metricServices, ["auth-service"]);
+  assert.deepEqual(queryLog.metricServices, ["auth-service", "user-service", "postgres"]);
 
   return response;
 }
@@ -138,39 +139,41 @@ assert.ok(
   ),
 );
 
-for (const response of [
-  withCandidateServiceMetric,
-  withUnrelatedServiceMetric,
-]) {
-  assert.deepEqual(response.metrics, [alertServiceMetric]);
-  assert.equal(
-    response.findings.some(
-      (finding) =>
-        finding.type === "metric_threshold" &&
-        finding.service !== "auth-service",
-    ),
-    false,
-  );
-}
+assert.deepEqual(withCandidateServiceMetric.metrics, [
+  alertServiceMetric,
+  candidateServiceMetric,
+]);
 
+// Adding a metric for a trace-involved service (postgres) changes the investigation
 const baselineContext = buildNarrativeContext(baseline);
 const baselineHash = hashInvestigationNarrativeContext(baselineContext);
 
-assert.deepEqual(
-  baselineContext.metricTimings.map((timing) => timing.service),
-  ["auth-service"],
-);
-assert.equal(
+assert.notDeepEqual(
   hashInvestigationNarrativeContext(
     buildNarrativeContext(withCandidateServiceMetric),
   ),
   baselineHash,
+);
+
+// Adding a metric for a non-trace-involved service (shopping-service) does not change the investigation
+assert.deepEqual(withUnrelatedServiceMetric.metrics, [alertServiceMetric]);
+assert.ok(
+  withUnrelatedServiceMetric.findings.every(
+    (finding) =>
+      finding.type !== "metric_threshold" ||
+      finding.service === "auth-service",
+  ),
 );
 assert.equal(
   hashInvestigationNarrativeContext(
     buildNarrativeContext(withUnrelatedServiceMetric),
   ),
   baselineHash,
+);
+
+assert.deepEqual(
+  baselineContext.metricTimings.map((timing) => timing.service),
+  ["auth-service"],
 );
 
 console.log("Investigation metric relevance tests passed.");

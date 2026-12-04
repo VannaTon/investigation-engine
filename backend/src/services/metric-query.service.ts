@@ -22,6 +22,12 @@ export class MetricQueryService {
     from: string,
     to: string,
   ): Promise<MetricEvent[]> {
-    return this.repository.findForInvestigation(applicationId, service, from, to);
+    const result = await this.repository.findForInvestigation(
+      applicationId,
+      service,
+      from,
+      to,
+    );
+    return result.data;
   }
 }
