@@ -8,6 +8,7 @@ import {
 
 export class StreamConsumer {
   private stopping = false;
+  private readonly readCount: number;
 
   constructor(
     private readonly redis: RedisClientType,
@@ -15,46 +16,112 @@ export class StreamConsumer {
     private readonly streamName: string,
     private readonly groupName: string,
     private readonly handler: StreamMessageHandler<any>,
-  ) {}
+  ) {
+    this.readCount = Number(process.env.STREAM_READ_COUNT ?? "10");
+  }
 
   async initialize(): Promise<void> {
     try {
-      await this.redis.xGroupCreate(this.streamName, this.groupName, "$", {
+      await this.redis.xGroupCreate(this.streamName, this.groupName, "0", {
         MKSTREAM: true,
       });
 
-      console.log(`Consumer group '${this.groupName}' created.`);
+      console.log(
+        `Consumer group '${this.groupName}' created on stream '${this.streamName}' starting from beginning (ID: 0).`,
+      );
     } catch (error) {
       if (error instanceof Error && error.message.includes("BUSYGROUP")) {
-        console.log(`Consumer group '${this.groupName}' already exists.`);
+        console.log(
+          `Consumer group '${this.groupName}' already exists on stream '${this.streamName}'.`,
+        );
         return;
       }
 
       throw error;
     }
   }
+
   stop(): void {
     this.stopping = true;
   }
 
   async start(): Promise<void> {
-    console.log("Waiting for log events...");
+    console.log(
+      `Waiting for events on stream '${this.streamName}' (group '${this.groupName}', consumer '${this.consumerName}', read_count=${this.readCount})...`,
+    );
+
+    let retryDelayMs = 100;
+    const maxRetryDelayMs = 10_000;
 
     while (!this.stopping) {
-      const response = await this.redis.xReadGroup(
-        this.groupName,
-        this.consumerName,
-        [
+      let response: unknown = null;
+
+      try {
+        response = await this.redis.xReadGroup(
+          this.groupName,
+          this.consumerName,
+          [
+            {
+              key: this.streamName,
+              id: ">",
+            },
+          ],
           {
-            key: this.streamName,
-            id: ">",
+            COUNT: this.readCount,
+            BLOCK: 5000,
           },
-        ],
-        {
-          COUNT: 1,
-          BLOCK: 5000,
-        },
-      );
+        );
+        retryDelayMs = 100;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+
+        if (this.stopping) {
+          return;
+        }
+
+        if (message.includes("NOGROUP")) {
+          console.error(
+            JSON.stringify({
+              event: "stream_consumer_group_missing",
+              stream: this.streamName,
+              group: this.groupName,
+              consumer: this.consumerName,
+              error: boundedErrorMessage(error),
+            }),
+          );
+          try {
+            await this.initialize();
+          } catch (initError) {
+            console.error(
+              JSON.stringify({
+                event: "stream_consumer_reinitialize_failed",
+                stream: this.streamName,
+                group: this.groupName,
+                consumer: this.consumerName,
+                error: boundedErrorMessage(initError),
+              }),
+            );
+            await this.delayWithBackoff(retryDelayMs, maxRetryDelayMs);
+            retryDelayMs = Math.min(retryDelayMs * 2, maxRetryDelayMs);
+            continue;
+          }
+          continue;
+        }
+
+        console.error(
+          JSON.stringify({
+            event: "stream_consumer_read_failed",
+            stream: this.streamName,
+            group: this.groupName,
+            consumer: this.consumerName,
+            error: boundedErrorMessage(error),
+          }),
+        );
+        await this.delayWithBackoff(retryDelayMs, maxRetryDelayMs);
+        retryDelayMs = Math.min(retryDelayMs * 2, maxRetryDelayMs);
+        continue;
+      }
+
       if (this.stopping) {
         return;
       }
@@ -63,13 +130,19 @@ export class StreamConsumer {
         continue;
       }
 
-      const stream = response[0];
+      const streams = response as Array<{ messages: { id: string; message: Record<string, string> }[] }>;
 
-      if (!stream) {
+      if (streams.length === 0) {
         continue;
       }
 
-      const message = stream.messages[0];
+      const messages = streams[0]?.messages;
+
+      if (!messages || messages.length === 0) {
+        continue;
+      }
+
+      const message = messages[0];
 
       if (!message) {
         continue;
@@ -94,5 +167,12 @@ export class StreamConsumer {
         );
       }
     }
+  }
+
+  private delayWithBackoff(currentMs: number, maxMs: number): Promise<void> {
+    const jitter = Math.floor(Math.random() * 50);
+    return new Promise((resolve) =>
+      setTimeout(resolve, Math.min(currentMs + jitter, maxMs)),
+    );
   }
 }

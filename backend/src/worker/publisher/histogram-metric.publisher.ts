@@ -9,8 +9,9 @@ export class HistogramMetricPublisher {
   async publish(
     event: ApplicationTelemetry<HistogramMetricEvent>,
   ): Promise<string> {
+    const maxLen = Number(process.env.REDIS_STREAM_MAXLEN ?? "10000");
     return this.redis.xAdd(STREAMS.METRIC_HISTOGRAMS, "*", {
       event: JSON.stringify(event),
-    });
+    }, { TRIM: { strategy: "MAXLEN", threshold: maxLen, strategyModifier: "~" } });
   }
 }

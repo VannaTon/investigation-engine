@@ -9,8 +9,9 @@ export class MetricsPublisher {
   async publish(
     event: ApplicationTelemetry<MetricEvent>,
   ): Promise<string> {
+    const maxLen = Number(process.env.REDIS_STREAM_MAXLEN ?? "10000");
     return this.redis.xAdd(STREAMS.METRICS, "*", {
       event: JSON.stringify(event),
-    });
+    }, { TRIM: { strategy: "MAXLEN", threshold: maxLen, strategyModifier: "~" } });
   }
 }

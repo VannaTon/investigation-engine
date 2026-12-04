@@ -116,6 +116,7 @@ test("publisher writes only to the dedicated histogram stream", async () => {
       STREAMS.METRIC_HISTOGRAMS,
       "*",
       { event: JSON.stringify(event) },
+      { TRIM: { strategy: "MAXLEN", threshold: 10000, strategyModifier: "~" } },
     ],
   ]);
 });
