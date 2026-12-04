@@ -1,11 +1,12 @@
 import { createClient } from "@clickhouse/client";
+import "dotenv/config";
 
 export const clickhouse = createClient({
-  url: "http://localhost:8123",
+  url: process.env.CLICKHOUSE_URL ?? "http://localhost:8123",
 
-  database: "observability",
+  database: process.env.CLICKHOUSE_DB ?? "observability",
 
-  username: "admin",
+  username: process.env.CLICKHOUSE_USER ?? "admin",
 
-  password: "password",
+  password: process.env.CLICKHOUSE_PASSWORD ?? "password",
 });
