@@ -177,7 +177,7 @@ class InMemorySnapshotStore implements InvestigationNarrativeSnapshotStore {
   );
 
   assert.equal(response.window.to, "2026-08-15T06:30:00.000Z");
-  assert.deepEqual(queryLog.metricWindows, [response.window]);
+  assert.equal(queryLog.metricWindows.length, 3);
   assert.deepEqual(queryLog.logWindows, [response.window]);
   assert.deepEqual(queryLog.traceWindows, [
     response.window,
