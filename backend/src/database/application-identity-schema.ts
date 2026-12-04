@@ -3,6 +3,7 @@ import { LOCAL_DEVELOPMENT_APPLICATION_ID } from "../types/application.js";
 import { LOG_REQUIRED_DEDUPLICATION_WINDOW } from "../services/log-storage-readiness.service.js";
 import { METRIC_REQUIRED_DEDUPLICATION_WINDOW } from "../services/metric-storage-readiness.service.js";
 import { HISTOGRAM_METRIC_REQUIRED_DEDUPLICATION_WINDOW } from "../services/histogram-metric-storage-readiness.service.js";
+import { SPAN_REQUIRED_DEDUPLICATION_WINDOW } from "../services/span-storage-readiness.service.js";
 
 const APPLICATION_COLUMN =
   "application_id UUID DEFAULT toUUID('" +
@@ -51,6 +52,8 @@ async function createSignalTables(): Promise<void> {
       ")",
       "ENGINE = MergeTree",
       "ORDER BY (application_id, trace_id, start_time, span_id)",
+      "SETTINGS non_replicated_deduplication_window = " +
+        String(SPAN_REQUIRED_DEDUPLICATION_WINDOW),
     ].join("\n"),
   });
 
