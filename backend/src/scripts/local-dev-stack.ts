@@ -191,6 +191,13 @@ export function buildLocalProcessSpecs(
       },
     },
     {
+      name: "alert-recovery-worker",
+      command: tsxExecutable,
+      args: ["src/worker/alert-recovery.worker.ts"],
+      cwd: backendDirectory,
+      environment: workerEnvironment,
+    },
+    {
       name: "frontend",
       command: process.execPath,
       args: [
@@ -834,7 +841,7 @@ export async function runLocalDevStack(): Promise<void> {
         api: "http://127.0.0.1:3000",
         frontend: "http://127.0.0.1:5173",
         workerInstanceId: LOCAL_WORKER_INSTANCE_ID,
-        alertRecoveryWorkerIncluded: false,
+        alertRecoveryWorkerIncluded: true,
         managementAuthMode:
           specs.find((spec) => spec.name === "api")?.environment
             .MANAGEMENT_AUTH_MODE,

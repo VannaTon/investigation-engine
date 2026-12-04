@@ -8,9 +8,15 @@ export class LogPublisher {
   async publish(
     event: ApplicationTelemetry<LogEvent>,
   ): Promise<string> {
-    const streamId = await this.redis.xAdd("logs", "*", {
-      event: JSON.stringify(event),
-    });
+    const maxLen = Number(process.env.REDIS_STREAM_MAXLEN ?? "10000");
+    const streamId = await this.redis.xAdd(
+      "logs",
+      "*",
+      {
+        event: JSON.stringify(event),
+      },
+      { TRIM: { strategy: "MAXLEN", threshold: maxLen, strategyModifier: "~" } },
+    );
 
     return streamId;
   }

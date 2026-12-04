@@ -38,6 +38,7 @@ function main(): void {
       "span-worker",
       "metric-worker",
       "histogram-worker",
+      "alert-recovery-worker",
       "frontend",
     ],
   );
@@ -77,7 +78,7 @@ function main(): void {
   assert.equal(frontend?.args.includes("0.0.0.0"), false);
   assert.equal(
     specs.some((spec) => spec.args.includes("src/worker/alert-recovery.worker.ts")),
-    false,
+    true,
   );
 
   const conflicts = findConflictingProcesses(
