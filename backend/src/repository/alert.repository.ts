@@ -130,7 +130,15 @@ export class AlertRepository {
     return this.mapToAlert(row);
   }
 
-  async findAll(): Promise<Alert[]> {
+  async findAll(applicationId?: string): Promise<Alert[]> {
+    const values: unknown[] = [];
+
+    let whereClause = "";
+    if (applicationId !== undefined) {
+      values.push(applicationId);
+      whereClause = `WHERE application_id = $${values.length}`;
+    }
+
     const result = await postgres.query<AlertRow>(
       `
       SELECT
@@ -149,8 +157,10 @@ export class AlertRepository {
         created_at,
         updated_at
       FROM alerts
+      ${whereClause}
       ORDER BY created_at DESC;
       `,
+      values,
     );
 
     return result.rows.map((row) => this.mapToAlert(row));

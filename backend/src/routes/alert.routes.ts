@@ -28,6 +28,14 @@ const alertIdParamsSchema = {
   },
 } as const;
 
+const alertListQuerySchema = {
+  type: "object",
+  properties: {
+    applicationId: { type: "string", format: "uuid" },
+  },
+  additionalProperties: false,
+} as const;
+
 export type AlertInvestigationNarrativeServiceLike = Pick<
   AlertInvestigationNarrativeService,
   "generate"
@@ -83,9 +91,15 @@ export async function alertRoutes(
   const getNarrativeService =
     options.getNarrativeService ?? getDefaultNarrativeService;
 
-  app.get("/v1/alerts", async () => {
-    return alertService.findAll();
-  });
+  app.get<{
+    Querystring: { applicationId?: string };
+  }>(
+    "/v1/alerts",
+    { schema: { querystring: alertListQuerySchema } },
+    async (request) => {
+      return alertService.findAll(request.query.applicationId);
+    },
+  );
 
   app.get("/v1/alerts/:id", {
     schema: {

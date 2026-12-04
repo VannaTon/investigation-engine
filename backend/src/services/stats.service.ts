@@ -2,19 +2,19 @@ import { StatsRepository } from "../repository/stats.repository.js";
 export class StatsService {
   constructor(readonly repository: StatsRepository) {}
 
-  async countByLevel() {
-    return this.repository.countByLevel();
+  async countByLevel(applicationId?: string) {
+    return this.repository.countByLevel(applicationId);
   }
 
-  async countByService() {
-    return this.repository.countByService();
+  async countByService(applicationId?: string) {
+    return this.repository.countByService(applicationId);
   }
 
-  async errorsOverTime() {
-    return this.repository.errorsOverTime();
+  async errorsOverTime(applicationId?: string) {
+    return this.repository.errorsOverTime(applicationId);
   }
 
-  async topErrors(limit?: number) {
-    return this.repository.topErrors(limit);
+  async topErrors(applicationId?: string, limit?: number) {
+    return this.repository.topErrors(applicationId, limit);
   }
 }

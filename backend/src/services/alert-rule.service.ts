@@ -10,8 +10,8 @@ export class AlertRuleService {
     return this.repository.create(parseCreateAlertRule(input));
   }
 
-  async findAll(): Promise<AlertRule[]> {
-    return this.repository.findAll();
+  async findAll(applicationId?: string): Promise<AlertRule[]> {
+    return this.repository.findAll(applicationId);
   }
 
   async findById(id: string): Promise<AlertRule> {

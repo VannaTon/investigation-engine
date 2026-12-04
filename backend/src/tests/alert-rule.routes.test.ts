@@ -39,7 +39,7 @@ async function withApp(run: (app: FastifyInstance, calls: Call[],
       const parsed = input as { name: string; type: AlertRule["type"]; config: AlertRule["config"]; enabled?: boolean };
       return { ...rule, ...parsed, enabled: parsed.enabled ?? true };
     },
-    async findAll() { record("findAll"); return [rule]; },
+    async findAll(applicationId?: string) { record("findAll", applicationId); return [rule]; },
     async findById(ruleId) { record("findById", ruleId); return rule; },
     async updateEnabled(ruleId, enabled) { record("updateEnabled", ruleId, enabled); return { ...rule, enabled }; },
     async delete(ruleId) { record("delete", ruleId); },
@@ -239,5 +239,37 @@ test("unexpected rule persistence failures return a generic error without leakin
       payload: { name: rule.name, config, revisionToken } });
     assert.equal(response.statusCode, 500);
     assert.doesNotMatch(response.body, /private database|hostname|query details/);
+  });
+});
+
+test("GET /v1/alert-rules passes applicationId to findAll when provided", async () => {
+  await withApp(async (app, calls) => {
+    const response = await app.inject({
+      method: "GET",
+      url: `/v1/alert-rules?applicationId=${applicationId}`,
+    });
+    assert.equal(response.statusCode, 200);
+    assert.ok(calls.some((call) => call.method === "findAll" && call.args[0] === applicationId));
+  });
+});
+
+test("GET /v1/alert-rules calls findAll without applicationId when not provided", async () => {
+  await withApp(async (app, calls) => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/v1/alert-rules",
+    });
+    assert.equal(response.statusCode, 200);
+    assert.ok(calls.some((call) => call.method === "findAll" && call.args[0] === undefined));
+  });
+});
+
+test("GET /v1/alert-rules rejects non-UUID applicationId", async () => {
+  await withApp(async (app) => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/v1/alert-rules?applicationId=not-a-uuid",
+    });
+    assert.equal(response.statusCode, 400);
   });
 });
