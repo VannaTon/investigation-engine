@@ -59,11 +59,14 @@ export class AlertInvestigationRepository {
     };
   }
 
-  async create(input: {
-    alertId: string;
-    defaultWindowFrom: string;
-  }): Promise<AlertInvestigation> {
-    const result = await postgres.query<AlertInvestigationRow>(
+  async create(
+    input: {
+      alertId: string;
+      defaultWindowFrom: string;
+    },
+    client?: LifecycleClient,
+  ): Promise<AlertInvestigation> {
+    const result = await (client ?? postgres).query<AlertInvestigationRow>(
       `
       INSERT INTO alert_investigations (
         alert_id,

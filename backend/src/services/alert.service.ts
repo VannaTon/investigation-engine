@@ -35,18 +35,23 @@ export class AlertService {
     traceId?: string;
     startedAt: string;
   }): Promise<Alert> {
-    const alert = await this.repository.create(input);
+    return this.transaction(async (client) => {
+      const alert = await this.repository.create(input, client);
 
-    const startedAt = new Date(alert.startedAt);
+      const startedAt = new Date(alert.startedAt);
 
-    const defaultWindowFrom = new Date(startedAt.getTime() - 15 * 60 * 1000);
+      const defaultWindowFrom = new Date(startedAt.getTime() - 15 * 60 * 1000);
 
-    await this.investigationRepository.create({
-      alertId: alert.id,
-      defaultWindowFrom: defaultWindowFrom.toISOString(),
+      await this.investigationRepository.create(
+        {
+          alertId: alert.id,
+          defaultWindowFrom: defaultWindowFrom.toISOString(),
+        },
+        client,
+      );
+
+      return alert;
     });
-
-    return alert;
   }
 
   async findAll(): Promise<Alert[]> {

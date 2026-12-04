@@ -56,17 +56,20 @@ export class AlertRepository {
     return alert;
   }
 
-  async create(input: {
-    ruleId: string;
-    applicationId: string;
-    title: string;
-    message: string;
-    fingerprint?: string;
-    service?: string;
-    traceId?: string;
-    startedAt: string;
-  }): Promise<Alert> {
-    const result = await postgres.query<AlertRow>(
+  async create(
+    input: {
+      ruleId: string;
+      applicationId: string;
+      title: string;
+      message: string;
+      fingerprint?: string;
+      service?: string;
+      traceId?: string;
+      startedAt: string;
+    },
+    client?: LifecycleClient,
+  ): Promise<Alert> {
+    const result = await (client ?? postgres).query<AlertRow>(
       `
       INSERT INTO alerts (
         application_id,
