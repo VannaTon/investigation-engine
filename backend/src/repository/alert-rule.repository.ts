@@ -89,7 +89,15 @@ export class AlertRuleRepository {
     return this.mapToAlertRule(row);
   }
 
-  async findAll(): Promise<AlertRule[]> {
+  async findAll(applicationId?: string): Promise<AlertRule[]> {
+    const values: unknown[] = [];
+
+    let whereClause = "";
+    if (applicationId !== undefined) {
+      values.push(applicationId);
+      whereClause = `WHERE application_id = $${values.length}`;
+    }
+
     const result = await this.pool.query<AlertRuleRow>(
       `
       SELECT
@@ -102,8 +110,10 @@ export class AlertRuleRepository {
         created_at,
         updated_at
       FROM alert_rules
+      ${whereClause}
       ORDER BY created_at DESC;
       `,
+      values,
     );
 
     return result.rows.map((row) => this.mapToAlertRule(row));

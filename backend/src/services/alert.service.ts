@@ -54,8 +54,8 @@ export class AlertService {
     });
   }
 
-  async findAll(): Promise<Alert[]> {
-    return this.repository.findAll();
+  async findAll(applicationId?: string): Promise<Alert[]> {
+    return this.repository.findAll(applicationId);
   }
 
   async findById(id: string): Promise<Alert> {

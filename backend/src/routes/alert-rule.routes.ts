@@ -17,6 +17,14 @@ const idOptions = {
   },
 } as const;
 
+const alertRuleListQuerySchema = {
+  type: "object",
+  properties: {
+    applicationId: { type: "string", format: "uuid" },
+  },
+  additionalProperties: false,
+} as const;
+
 export async function alertRuleRoutes(
   app: FastifyInstance,
   options: {
@@ -52,8 +60,16 @@ export async function alertRuleRoutes(
     return reply.code(201).send(rule);
   }));
 
-  app.get("/v1/alert-rules", async (request, reply) =>
-    execute(request, reply, () => service.findAll()));
+  app.get<{
+    Querystring: { applicationId?: string };
+  }>(
+    "/v1/alert-rules",
+    { schema: { querystring: alertRuleListQuerySchema } },
+    async (request, reply) =>
+      execute(request, reply, () =>
+        service.findAll(request.query.applicationId),
+      ),
+  );
 
   app.get("/v1/alert-rules/:id", idOptions, async (request, reply) => {
     const { id } = request.params as { id: string };
