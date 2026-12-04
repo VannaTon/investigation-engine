@@ -36,4 +36,6 @@ export interface InvestigationResponseV1 {
   causeCandidates: InvestigationCauseCandidate[];
   causeCandidateFacts: InvestigationCauseCandidateFacts[];
   causeCandidateRanks: InvestigationCauseCandidateRank[];
+  metricsTruncated: boolean;
+  logsTruncated: boolean;
 }

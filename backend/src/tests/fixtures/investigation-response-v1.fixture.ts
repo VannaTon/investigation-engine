@@ -174,9 +174,12 @@ export function createAlertInvestigationServiceFixture(
         queryLog?.metricWindows.push({ from, to });
         queryLog?.metricServices?.push(service);
 
-        return (options.metrics ?? metrics).filter(
-          (metric) => metric.service === service,
-        );
+        return {
+          data: (options.metrics ?? metrics).filter(
+            (metric) => metric.service === service,
+          ),
+          hasMore: false,
+        };
       },
     } as unknown as MetricRepository,
     {
@@ -189,12 +192,15 @@ export function createAlertInvestigationServiceFixture(
       ) => {
         queryLog?.logWindows.push({ from, to });
 
-        return (options.logs ?? logs).filter(
-          (log) =>
-            log.service === alertService ||
-            (log.traceId !== undefined &&
-              incidentTraceIds.includes(log.traceId)),
-        );
+        return {
+          data: (options.logs ?? logs).filter(
+            (log) =>
+              log.service === alertService ||
+              (log.traceId !== undefined &&
+                incidentTraceIds.includes(log.traceId)),
+          ),
+          hasMore: false,
+        };
       },
     } as unknown as LogRepository,
     {

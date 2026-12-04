@@ -45,13 +45,15 @@ queryTarget.query = async (input) => {
 
 try {
   const repository = new LogRepository();
-  const logs = await repository.findRelevantForInvestigation(
+  const logsResult = await repository.findRelevantForInvestigation(
     LOCAL_DEVELOPMENT_APPLICATION_ID,
     "auth-service",
     ["trace-alert-001"],
     "2026-08-15T05:50:00.000Z",
     "2026-08-15T06:30:00.000Z",
   );
+
+  const logs = logsResult.data;
 
   assert.equal(logs.length, 1);
   assert.equal(logs[0]?.service, "postgres");
@@ -74,6 +76,7 @@ try {
     incidentTraceIds: ["trace-alert-001"],
     from: "2026-08-15T05:50:00.000Z",
     to: "2026-08-15T06:30:00.000Z",
+    limit: 501,
   });
 } finally {
   queryTarget.query = originalQuery;

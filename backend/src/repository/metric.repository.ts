@@ -79,6 +79,7 @@ export class MetricRepository {
     LIMIT {limit:UInt32}
   `;
   }
+
   async save(
     event: ApplicationTelemetry<MetricEvent>,
     options: MetricSaveOptions = {},
@@ -217,12 +218,14 @@ export class MetricRepository {
       sum: Number(row.sum),
     };
   }
+
   async findForInvestigation(
     applicationId: string,
     service: string,
     from: string,
     to: string,
-  ): Promise<MetricEvent[]> {
+  ): Promise<{ data: MetricEvent[]; hasMore: boolean }> {
+    const limit = 500;
     const result = await clickhouse.query({
       query: `SELECT *
 FROM metrics
@@ -231,18 +234,25 @@ WHERE application_id = {applicationId:UUID}
   AND timestamp >= parseDateTime64BestEffort({from:String})
   AND timestamp <= parseDateTime64BestEffort({to:String})
 ORDER BY timestamp ASC
-LIMIT 500;`,
+LIMIT {limit:UInt32};`,
       query_params: {
         applicationId,
         service,
         from,
         to,
+        limit: limit + 1,
       },
       format: "JSONEachRow",
     });
+
     const rows = await result.json<MetricRecord>();
-    const metric = rows.map((row) => this.mapToMetricEvent(row));
-    return metric;
+    const events = rows.map((row) => this.mapToMetricEvent(row));
+    const hasMore = events.length > limit;
+    if (hasMore) {
+      events.pop();
+    }
+
+    return { data: events, hasMore };
   }
 
   async findForAlertEvaluation(
@@ -251,7 +261,8 @@ LIMIT 500;`,
     service: string,
     from: string,
     to: string,
-  ): Promise<MetricEvent[]> {
+  ): Promise<{ data: MetricEvent[]; hasMore: boolean }> {
+    const limit = 500;
     const result = await clickhouse.query({
       query: `
       SELECT *
@@ -262,7 +273,7 @@ LIMIT 500;`,
         AND timestamp >= parseDateTime64BestEffort({from:String})
         AND timestamp <= parseDateTime64BestEffort({to:String})
       ORDER BY timestamp ASC
-      LIMIT 500;
+      LIMIT {limit:UInt32};
     `,
       query_params: {
         applicationId,
@@ -270,13 +281,19 @@ LIMIT 500;`,
         service,
         from,
         to,
+        limit: limit + 1,
       },
       format: "JSONEachRow",
     });
 
     const rows = await result.json<MetricRecord>();
+    const events = rows.map((row) => this.mapToMetricEvent(row));
+    const hasMore = events.length > limit;
+    if (hasMore) {
+      events.pop();
+    }
 
-    return rows.map((row) => this.mapToMetricEvent(row));
+    return { data: events, hasMore };
   }
 
   async findForAlertRecovery(
@@ -285,7 +302,8 @@ LIMIT 500;`,
     service: string,
     from: string,
     to: string,
-  ): Promise<MetricEvent[]> {
+  ): Promise<{ data: MetricEvent[]; hasMore: boolean }> {
+    const limit = 500;
     const result = await clickhouse.query({
       query: `
       SELECT *
@@ -296,7 +314,7 @@ LIMIT 500;`,
         AND timestamp >= parseDateTime64BestEffort({from:String})
         AND timestamp <= parseDateTime64BestEffort({to:String})
       ORDER BY timestamp ASC
-      LIMIT 500;
+      LIMIT {limit:UInt32};
     `,
       query_params: {
         applicationId,
@@ -304,12 +322,18 @@ LIMIT 500;`,
         service,
         from,
         to,
+        limit: limit + 1,
       },
       format: "JSONEachRow",
     });
 
     const rows = await result.json<MetricRecord>();
+    const events = rows.map((row) => this.mapToMetricEvent(row));
+    const hasMore = events.length > limit;
+    if (hasMore) {
+      events.pop();
+    }
 
-    return rows.map((row) => this.mapToMetricEvent(row));
+    return { data: events, hasMore };
   }
 }

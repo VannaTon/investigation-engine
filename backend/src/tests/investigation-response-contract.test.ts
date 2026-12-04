@@ -21,6 +21,8 @@ const expectedKeys = [
   "causeCandidates",
   "causeCandidateFacts",
   "causeCandidateRanks",
+  "metricsTruncated",
+  "logsTruncated",
 ].sort();
 
 assert.deepEqual(Object.keys(result).sort(), expectedKeys);

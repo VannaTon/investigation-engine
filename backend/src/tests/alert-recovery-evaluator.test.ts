@@ -213,7 +213,10 @@ function createHarness(options?: {
   );
 
   const metricRepository = {
-    findForAlertRecovery: async () => options?.metrics ?? healthyMetrics,
+    findForAlertRecovery: async () => ({
+      data: options?.metrics ?? healthyMetrics,
+      hasMore: false,
+    }),
   } as unknown as MetricRepository;
 
   const alertRuleRepository = {
