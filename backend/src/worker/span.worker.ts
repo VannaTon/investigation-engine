@@ -8,6 +8,8 @@ import { connectRedis } from "../config/redis.js";
 import { SpanRecoveryService } from "./recovery/span-recovery.service.js";
 import { DlqPublisher } from "./publisher/dlq.publisher.js";
 import { resolveConsumerName } from "./consumer/consumer-name.js";
+import { isSpanRecoveryEnabled } from "../config/span-recovery.js";
+import { SpanStorageReadinessService } from "../services/span-storage-readiness.service.js";
 
 const SHUTDOWN_GRACE_MS = 15_000;
 
@@ -24,6 +26,10 @@ async function main() {
     STREAMS.SPANS,
     GROUPS.SPAN_WORKERS,
     processor,
+    {
+      consumerName,
+      requireSingleAcknowledgement: true,
+    },
   );
 
   const consumer = new StreamConsumer(
@@ -35,6 +41,35 @@ async function main() {
   );
 
   const dlqPublisher = new DlqPublisher(redis);
+
+  const recoveryEnabled = isSpanRecoveryEnabled();
+  console.log(
+    JSON.stringify({
+      event: "span_worker_starting",
+      consumer: consumerName,
+      recoveryEnabled,
+    }),
+  );
+
+  if (recoveryEnabled) {
+    const spanStorageReadiness = new SpanStorageReadinessService();
+    const readiness = await spanStorageReadiness.assertReady();
+    console.log(
+      JSON.stringify({
+        event: "span_recovery_storage_ready",
+        consumer: consumerName,
+        ...readiness,
+      }),
+    );
+  } else {
+    console.log(
+      JSON.stringify({
+        event: "span_recovery_disabled",
+        consumer: consumerName,
+      }),
+    );
+  }
+
   const recovery = new SpanRecoveryService(
     redis,
     handler,
@@ -47,7 +82,7 @@ async function main() {
   console.log("Span Worker initialized.");
 
   const consumerTask = consumer.start();
-  const recoveryTask = recovery.start();
+  const recoveryTask = recoveryEnabled ? recovery.start() : Promise.resolve();
   const workerTasks = Promise.all([consumerTask, recoveryTask]);
   let shutdownTask: Promise<void> | undefined;
 

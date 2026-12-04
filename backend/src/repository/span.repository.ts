@@ -17,7 +17,14 @@ type SpanRecord = {
   metadata: string;
 };
 
+type SpanInsertClient = Pick<typeof clickhouse, "insert">;
+
+export interface SpanSaveOptions {
+  deduplicationToken?: string;
+}
+
 export class SpanRepository {
+  constructor(private readonly insertClient: SpanInsertClient = clickhouse) {}
   private mapToSpan(record: SpanRecord): ApplicationTelemetry<Span> {
     const span: ApplicationTelemetry<Span> = {
       applicationId: record.application_id,
@@ -37,8 +44,11 @@ export class SpanRepository {
 
     return span;
   }
-  async save(span: ApplicationTelemetry<Span>): Promise<void> {
-    await clickhouse.insert({
+  async save(
+    span: ApplicationTelemetry<Span>,
+    options: SpanSaveOptions = {},
+  ): Promise<void> {
+    await this.insertClient.insert({
       table: "spans",
       values: [
         {
@@ -56,6 +66,13 @@ export class SpanRepository {
         },
       ],
       format: "JSONEachRow",
+      ...(options.deduplicationToken === undefined
+        ? {}
+        : {
+            clickhouse_settings: {
+              insert_deduplication_token: options.deduplicationToken,
+            },
+          }),
     });
   }
 
