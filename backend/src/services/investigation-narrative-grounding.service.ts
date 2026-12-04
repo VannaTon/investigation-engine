@@ -40,12 +40,18 @@ export function validateNarrativeGrounding(
     context.candidates.flatMap((candidate) => candidate.signalIds),
   );
 
+  // When there are no findings (and therefore no candidates or signals),
+  // there is nothing to reference. Allow empty references in the summary
+  // while still rejecting any non-empty invalid IDs.
+  const hasEvidence = context.findings.length > 0;
+
   validateReferences(
     output.summary,
     "summary",
     contextFindingIds,
     contextSignalIds,
     issues,
+    hasEvidence,
   );
 
   const seenCandidateIds = new Set<string>();
@@ -83,6 +89,7 @@ export function validateNarrativeGrounding(
       contextFindingIds,
       contextSignalIds,
       issues,
+      hasEvidence,
     );
 
     const candidateFindingIds = new Set(candidate.findingIds);
@@ -147,6 +154,7 @@ function validateReferences(
   contextFindingIds: Set<string>,
   contextSignalIds: Set<string>,
   issues: InvestigationNarrativeGroundingIssue[],
+  hasEvidence: boolean,
 ): void {
   validateDuplicateReferences(
     references.findingIds,
@@ -163,8 +171,15 @@ function validateReferences(
   /*
    * Require each generated text block to point
    * to at least one deterministic piece of evidence.
+   *
+   * When there are no findings (and therefore no candidates or signals),
+   * there is nothing to reference, so empty reference arrays are allowed.
    */
-  if (references.findingIds.length === 0 && references.signalIds.length === 0) {
+  if (
+    hasEvidence &&
+    references.findingIds.length === 0 &&
+    references.signalIds.length === 0
+  ) {
     issues.push({
       code: "ungrounded_text_block",
       path,

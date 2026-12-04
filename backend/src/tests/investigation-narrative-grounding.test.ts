@@ -306,4 +306,50 @@ function createValidOutput(): InvestigationNarrativeOutput {
   assert.ok(issues.some((issue) => issue.code === "ungrounded_text_block"));
 }
 
+// --------------------------------------------------
+// Case 10:
+// Summary with empty references passes when context
+// has zero findings (nothing to reference).
+// --------------------------------------------------
+{
+  const emptyContext: InvestigationNarrativeContext = {
+    ...context,
+    candidates: [],
+    findings: [],
+    signalTypes: [],
+    metricTimings: [],
+  };
+
+  const output = createValidOutput();
+  output.summary.findingIds = [];
+  output.summary.signalIds = [];
+  output.candidates = [];
+
+  const issues = validateNarrativeGrounding(emptyContext, output);
+  assert.deepEqual(issues, []);
+}
+
+// --------------------------------------------------
+// Case 11:
+// Summary with invalid non-empty references still fails
+// when context has zero findings.
+// --------------------------------------------------
+{
+  const emptyContext: InvestigationNarrativeContext = {
+    ...context,
+    candidates: [],
+    findings: [],
+    signalTypes: [],
+    metricTimings: [],
+  };
+
+  const output = createValidOutput();
+  output.summary.findingIds = ["finding:does-not-exist"];
+  output.summary.signalIds = [];
+  output.candidates = [];
+
+  const issues = validateNarrativeGrounding(emptyContext, output);
+  assert.ok(issues.some((issue) => issue.code === "unknown_finding"));
+}
+
 console.log("Investigation narrative grounding tests passed.");
