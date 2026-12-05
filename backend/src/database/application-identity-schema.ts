@@ -25,10 +25,11 @@ async function createSignalTables(): Promise<void> {
       "  span_id Nullable(String),",
       "  environment Nullable(String),",
       "  metadata String,",
-      "  fingerprint String",
+      "  fingerprint String,",
+      "  row_uuid UUID DEFAULT generateUUIDv4()",
       ")",
       "ENGINE = MergeTree",
-      "ORDER BY (application_id, timestamp, service)",
+      "ORDER BY (application_id, timestamp, row_uuid)",
       "SETTINGS non_replicated_deduplication_window = " +
         String(LOG_REQUIRED_DEDUPLICATION_WINDOW),
     ].join("\n"),
@@ -68,10 +69,11 @@ async function createSignalTables(): Promise<void> {
       "  type LowCardinality(String),",
       "  value Float64,",
       "  unit Nullable(String),",
-      "  metadata String",
+      "  metadata String,",
+      "  row_uuid UUID DEFAULT generateUUIDv4()",
       ")",
       "ENGINE = MergeTree",
-      "ORDER BY (application_id, service, name, timestamp)",
+      "ORDER BY (application_id, service, name, timestamp, row_uuid)",
       "SETTINGS non_replicated_deduplication_window = " +
         String(METRIC_REQUIRED_DEDUPLICATION_WINDOW),
     ].join("\n"),
@@ -123,4 +125,25 @@ export async function initializeApplicationIdentityStorage(): Promise<void> {
         " FIRST",
     });
   }
+
+  // Add row_uuid column to existing logs and metrics tables for cursor
+  // pagination tiebreaking (Issue #54).
+  await clickhouse.command({
+    query:
+      "ALTER TABLE logs ADD COLUMN IF NOT EXISTS row_uuid UUID " +
+      "DEFAULT generateUUIDv4()",
+  });
+  await clickhouse.command({
+    query:
+      "ALTER TABLE metrics ADD COLUMN IF NOT EXISTS row_uuid UUID " +
+      "DEFAULT generateUUIDv4()",
+  });
+
+  // Backfill row_uuid for existing rows (ClickHouse mutations run async).
+  await clickhouse.command({
+    query: "ALTER TABLE logs UPDATE row_uuid = generateUUIDv4() WHERE row_uuid IS NULL",
+  });
+  await clickhouse.command({
+    query: "ALTER TABLE metrics UPDATE row_uuid = generateUUIDv4() WHERE row_uuid IS NULL",
+  });
 }
