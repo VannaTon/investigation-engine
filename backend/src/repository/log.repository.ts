@@ -22,6 +22,7 @@ type LogRecord = {
   environment: string | null;
   metadata: string;
   fingerprint: string;
+  row_uuid: string | null;
 };
 
 export class LogRepository {
@@ -53,6 +54,10 @@ export class LogRepository {
       event.environment = row.environment;
     }
 
+    if (row.row_uuid !== null && row.row_uuid !== undefined) {
+      event.row_uuid = row.row_uuid;
+    }
+
     return event;
   }
 
@@ -78,7 +83,21 @@ export class LogRepository {
     }
 
     if (query.cursor) {
-      conditions.push("timestamp < parseDateTime64BestEffort({cursor:String})");
+      const [cursorTs, cursorUuid] = query.cursor.split("|");
+
+      // Legacy cursor (timestamp only, no pipe separator) is invalidated
+      // after migration to composite cursors. Force clients to re-fetch
+      // page 1 by returning no rows.
+      if (cursorUuid === undefined) {
+        conditions.push("1 = 0");
+      } else {
+        conditions.push(
+          "(timestamp, row_uuid) < (" +
+            "parseDateTime64BestEffort({cursor_ts:String}), " +
+            "{cursor_uuid:UUID}" +
+            ")",
+        );
+      }
     }
 
     if (query.search) {
@@ -101,7 +120,7 @@ export class LogRepository {
     SELECT *
     FROM logs
     ${whereClause}
-    ORDER BY timestamp DESC
+    ORDER BY timestamp DESC, row_uuid DESC
     LIMIT {limit:UInt32}
   `;
   }
@@ -141,21 +160,28 @@ export class LogRepository {
   async find(query: LogQuery): Promise<LogQueryResult> {
     const whereClause = this.buildWhereClause(query);
     const limit = query.limit ?? 100;
+    const query_params: Record<string, unknown> = {
+      applicationId: query.applicationId,
+      service: query.service,
+      level: query.level,
+      from: query.from,
+      to: query.to,
+      limit: limit + 1,
+      traceId: query.traceId,
+      search: query.search,
+      fingerprint: query.fingerprint,
+    };
+
+    if (query.cursor) {
+      const [cursorTs, cursorUuid] = query.cursor.split("|");
+      query_params.cursor_ts = cursorTs;
+      query_params.cursor_uuid = cursorUuid;
+    }
+
     const sql = this.buildQuery(whereClause);
     const result = await clickhouse.query({
       query: sql,
-      query_params: {
-        applicationId: query.applicationId,
-        service: query.service,
-        level: query.level,
-        from: query.from,
-        to: query.to,
-        cursor: query.cursor,
-        limit: limit + 1,
-        traceId: query.traceId,
-        search: query.search,
-        fingerprint: query.fingerprint,
-      },
+      query_params,
       format: "JSONEachRow",
     });
 
@@ -173,7 +199,9 @@ export class LogRepository {
       hasMore,
     };
 
-    if (lastLog) {
+    if (lastLog && lastLog.row_uuid) {
+      data.nextCursor = `${lastLog.timestamp}|${lastLog.row_uuid}`;
+    } else if (lastLog) {
       data.nextCursor = lastLog.timestamp;
     }
 

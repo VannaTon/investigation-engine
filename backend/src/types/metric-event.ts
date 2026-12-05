@@ -6,4 +6,5 @@ export interface MetricEvent {
   value: number;
   unit?: string;
   metadata?: Record<string, unknown>;
+  row_uuid?: string;
 }

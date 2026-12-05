@@ -15,6 +15,7 @@ export type MetricRecord = {
   value: number;
   unit: string | null;
   metadata: string;
+  row_uuid: string | null;
 };
 
 type MetricInsertClient = Pick<typeof clickhouse, "insert">;
@@ -38,6 +39,10 @@ export class MetricRepository {
     };
     if (row.unit !== null) {
       event.unit = row.unit;
+    }
+
+    if (row.row_uuid !== null && row.row_uuid !== undefined) {
+      event.row_uuid = row.row_uuid;
     }
 
     return event;
@@ -64,7 +69,21 @@ export class MetricRepository {
     }
 
     if (query.cursor) {
-      conditions.push("timestamp < parseDateTime64BestEffort({cursor:String})");
+      const [cursorTs, cursorUuid] = query.cursor.split("|");
+
+      // Legacy cursor (timestamp only, no pipe separator) is invalidated
+      // after migration to composite cursors. Force clients to re-fetch
+      // page 1 by returning no rows.
+      if (cursorUuid === undefined) {
+        conditions.push("1 = 0");
+      } else {
+        conditions.push(
+          "(timestamp, row_uuid) < (" +
+            "parseDateTime64BestEffort({cursor_ts:String}), " +
+            "{cursor_uuid:UUID}" +
+            ")",
+        );
+      }
     }
 
     return conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
@@ -75,7 +94,7 @@ export class MetricRepository {
     SELECT *
     FROM metrics
     ${whereClause}
-    ORDER BY timestamp DESC
+    ORDER BY timestamp DESC, row_uuid DESC
     LIMIT {limit:UInt32}
   `;
   }
@@ -112,19 +131,25 @@ export class MetricRepository {
   async find(query: MetricQuery): Promise<MetricQueryResult> {
     const whereClause = this.buildWhereClause(query);
     const limit = query.limit ?? 100;
-    const sql = this.buildQuery(whereClause);
+    const query_params: Record<string, unknown> = {
+      applicationId: query.applicationId,
+      service: query.service,
+      name: query.name,
+      from: query.from,
+      to: query.to,
+      limit: limit + 1,
+    };
 
+    if (query.cursor) {
+      const [cursorTs, cursorUuid] = query.cursor.split("|");
+      query_params.cursor_ts = cursorTs;
+      query_params.cursor_uuid = cursorUuid;
+    }
+
+    const sql = this.buildQuery(whereClause);
     const result = await clickhouse.query({
       query: sql,
-      query_params: {
-        applicationId: query.applicationId,
-        service: query.service,
-        name: query.name,
-        from: query.from,
-        to: query.to,
-        cursor: query.cursor,
-        limit: limit + 1,
-      },
+      query_params,
       format: "JSONEachRow",
     });
     const rows = await result.json<MetricRecord>();
@@ -141,7 +166,9 @@ export class MetricRepository {
 
     const lastMetric = metrics.at(-1);
 
-    if (lastMetric) {
+    if (lastMetric && lastMetric.row_uuid) {
+      qresult.nextCursor = `${lastMetric.timestamp}|${lastMetric.row_uuid}`;
+    } else if (lastMetric) {
       qresult.nextCursor = lastMetric.timestamp;
     }
 

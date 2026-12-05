@@ -17,4 +17,5 @@ export interface LogEvent {
   environment?: string;
   metadata?: Record<string, unknown>;
   fingerprint?: string;
+  row_uuid?: string;
 }
