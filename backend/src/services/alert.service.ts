@@ -85,7 +85,7 @@ export class AlertService {
     }
 
     return this.transaction(async (client) => {
-      const alert = await this.repository.findById(id, client);
+      const alert = await this.repository.findByIdForUpdate(id, client);
       if (!alert) throw new NotFoundError("Alert not found.");
       if (alert.status === status) return alert;
       if (alert.status !== "firing" || status !== "acknowledged") {
@@ -105,14 +105,17 @@ export class AlertService {
       throw new AlertTransitionError(400, "Invalid recovery window.");
     }
     return this.transaction(async (client) => {
-      const alert = await this.repository.findById(id, client);
+      // Acquire FOR UPDATE lock at transaction start to prevent lost updates
+      const alert = await this.repository.findByIdForUpdate(id, client);
       if (!alert) throw new NotFoundError("Alert not found.");
       if (!["firing", "acknowledged", "resolved"].includes(alert.status)) {
         throw new AlertTransitionError(409, "Alert has an unsupported lifecycle state.");
       }
-      const resolvedAlert = alert.status === "resolved"
-        ? alert
-        : await this.repository.updateStatus(id, "resolved", client);
+      if (alert.status !== "resolved") {
+        await this.repository.updateStatus(id, "resolved", client);
+      }
+      // Re-read after update to get fresh resolvedAt timestamp
+      const resolvedAlert = await this.repository.findById(id, client);
       if (!resolvedAlert?.resolvedAt) throw new Error("Resolved alert is missing resolvedAt timestamp.");
       await this.investigationService.finalizeForAlert(
         id, resolvedAlert.resolvedAt, recoveryWindowMinutes, client,

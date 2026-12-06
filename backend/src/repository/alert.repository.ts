@@ -199,6 +199,39 @@ export class AlertRepository {
     return this.mapToAlert(row);
   }
 
+  async findByIdForUpdate(id: string, client?: LifecycleClient): Promise<Alert | null> {
+    const result = await (client ?? postgres).query<AlertRow>(
+      `
+      SELECT
+        id,
+        application_id,
+        rule_id,
+        status,
+        title,
+        message,
+        fingerprint,
+        service,
+        trace_id,
+        started_at,
+        acknowledged_at,
+        resolved_at,
+        created_at,
+        updated_at
+      FROM alerts
+      WHERE id = $1 FOR UPDATE;
+      `,
+      [id],
+    );
+
+    const row = result.rows[0];
+
+    if (!row) {
+      return null;
+    }
+
+    return this.mapToAlert(row);
+  }
+
   async updateStatus(id: string, status: AlertStatus, client?: LifecycleClient): Promise<Alert | null> {
     let result;
 

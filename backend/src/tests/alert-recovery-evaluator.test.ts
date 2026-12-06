@@ -128,6 +128,7 @@ function createHarness(options?: {
 
   const alertRepository = {
     findById: async (id: string) => (id === alertId ? alert : null),
+    findByIdForUpdate: async (id: string) => (id === alertId ? alert : null),
     findActive: async () =>
       alert.status === "resolved" ? [] : [alert],
     updateStatus: async (id: string, status: AlertStatus) => {
