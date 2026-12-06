@@ -51,10 +51,10 @@ function finite(value: unknown, label: string): number {
   return value;
 }
 
-function minutes(value: unknown, label: string): number {
+function minutes(value: unknown, label: string, maxMinutes = 43200): number {
   const parsed = finite(value, label);
-  if (parsed <= 0 || parsed * 60000 > 8.64e15 - Date.now()) {
-    throw new AlertRuleInputError(400, `${label} must be positive and within the supported date range.`);
+  if (parsed <= 0 || parsed > maxMinutes) {
+    throw new AlertRuleInputError(400, `${label} must be between 1 and ${maxMinutes} minutes.`);
   }
   return parsed;
 }
@@ -70,9 +70,9 @@ export function parseMetricRuleConfig(value: unknown): MetricThresholdRuleConfig
     metricName: text(config.metricName, "Metric name"),
     operator: config.operator as MetricThresholdRuleConfig["operator"],
     threshold: finite(config.threshold, "Threshold"),
-    windowMinutes: minutes(config.windowMinutes, "Lookback minutes"),
-    recoveryWindowMinutes: minutes(config.recoveryWindowMinutes, "Recovery minutes"),
-    stalenessMinutes: minutes(config.stalenessMinutes, "Staleness minutes"),
+    windowMinutes: minutes(config.windowMinutes, "Lookback minutes", 43200),
+    recoveryWindowMinutes: minutes(config.recoveryWindowMinutes, "Recovery minutes", 43200),
+    stalenessMinutes: minutes(config.stalenessMinutes, "Staleness minutes", 1440),
   };
 }
 
