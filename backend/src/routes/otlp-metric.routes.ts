@@ -262,45 +262,80 @@ export async function otlpMetricRoute(
       let publishedDataPoints = 0;
       let publishedScalarDataPoints = 0;
       let publishedHistogramDataPoints = 0;
+      let failedDataPoints = 0;
 
-      try {
-        for (const dataPoint of normalization.events) {
-          if (dataPoint.kind === "scalar") {
-            await options.metricIngestionService.ingest({
-              ...dataPoint.event,
-              applicationId,
-            });
-            publishedScalarDataPoints++;
-          } else {
-            await options.histogramMetricIngestionService!.ingest(
-              {
-                ...dataPoint.event,
-                applicationId,
-              },
-            );
-            publishedHistogramDataPoints++;
-          }
-          publishedDataPoints++;
-        }
-      } catch (error) {
+      const scalarEvents = normalization.events.filter(
+        (dataPoint) => dataPoint.kind === "scalar",
+      );
+      const histogramEvents = normalization.events.filter(
+        (dataPoint) => dataPoint.kind !== "scalar",
+      );
+
+      const publishPromises = [
+        ...scalarEvents.map((dataPoint) =>
+          options.metricIngestionService
+            .ingest({ ...dataPoint.event, applicationId })
+            .then(() => {
+              publishedDataPoints++;
+              publishedScalarDataPoints++;
+            })
+            .catch(() => {
+              failedDataPoints++;
+            }),
+        ),
+        ...histogramEvents.map((dataPoint) =>
+          options.histogramMetricIngestionService!
+            .ingest({ ...dataPoint.event, applicationId })
+            .then(() => {
+              publishedDataPoints++;
+              publishedHistogramDataPoints++;
+            })
+            .catch(() => {
+              failedDataPoints++;
+            }),
+        ),
+      ];
+
+      await Promise.allSettled(publishPromises);
+
+      if (
+        failedDataPoints === publishPromises.length &&
+        publishPromises.length > 0
+      ) {
         request.log.error(
           {
-            err: error,
             normalizedDataPoints: normalization.events.length,
             normalizedScalarDataPoints,
             normalizedHistogramDataPoints,
             publishedScalarDataPoints,
             publishedHistogramDataPoints,
             publishedDataPoints,
+            failedDataPoints,
             rejectedDataPoints: normalization.rejectedDataPoints,
           },
-          "OTLP metric publishing failed",
+          "OTLP metric publishing failed — all points failed",
         );
 
         return sendOtlpStatus(
           reply,
           503,
           "Metric ingestion is temporarily unavailable.",
+        );
+      }
+
+      if (failedDataPoints > 0) {
+        request.log.warn(
+          {
+            normalizedDataPoints: normalization.events.length,
+            normalizedScalarDataPoints,
+            normalizedHistogramDataPoints,
+            publishedScalarDataPoints,
+            publishedHistogramDataPoints,
+            publishedDataPoints,
+            failedDataPoints,
+            rejectedDataPoints: normalization.rejectedDataPoints,
+          },
+          "OTLP metric batch partially published",
         );
       }
 

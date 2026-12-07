@@ -638,7 +638,7 @@ test("malformed JSON and invalid gzip return 400 without leaking details", async
   assert.deepEqual(service.events, []);
 });
 
-test("a mid-batch publishing failure returns 503 and logs the published prefix", async () => {
+test("a mid-batch publishing failure publishes remaining points and returns 200", async () => {
   const service = new FakeMetricIngestionService(2);
   const capturedLogs: string[] = [];
 
@@ -657,29 +657,65 @@ test("a mid-batch publishing failure returns 503 and logs the published prefix",
         ]),
       });
 
-      assert.equal(response.statusCode, 503);
-      assert.deepEqual(response.json(), {
-        message: "Metric ingestion is temporarily unavailable.",
-      });
-      assert.doesNotMatch(
-        response.body,
-        /redis connection refused/,
-      );
+      assert.equal(response.statusCode, 200);
+      assert.deepEqual(response.json(), {});
     },
     { capturedLogs },
   );
 
-  assert.deepEqual(service.events.map((event) => event.value), [1]);
-  assert.equal(service.calls, 2);
+  // All 3 calls run in parallel; call 2 fails, calls 1 and 3 succeed
+  assert.deepEqual(service.events.map((event) => event.value), [1, 3]);
+  assert.equal(service.calls, 3);
 
   const entry = parseCapturedLogs(capturedLogs).find(
     (candidate) =>
-      candidate.msg === "OTLP metric publishing failed",
+      candidate.msg === "OTLP metric batch partially published",
   );
   assert.ok(entry);
-  assert.equal(entry.normalizedDataPoints, 3);
-  assert.equal(entry.publishedDataPoints, 1);
+  assert.equal(entry.publishedDataPoints, 2);
+  assert.equal(entry.failedDataPoints, 1);
   assert.equal(entry.rejectedDataPoints, 0);
+});
+
+test("all publishing failures return 503", async () => {
+  const capturedLogs: string[] = [];
+
+  const alwaysFailingService: OtlpMetricIngestionServiceLike = {
+    ingest: async () => {
+      throw new Error("redis connection refused");
+    },
+  };
+
+  await withTestApp(
+    alwaysFailingService,
+    async (app) => {
+      const response = await app.inject({
+        method: "POST",
+        url: "/otlp/v1/metrics",
+        payload: exportRequest([
+          metric([
+            point({ asDouble: 1 }),
+            point({ asDouble: 2 }),
+          ]),
+        ]),
+      });
+
+      assert.equal(response.statusCode, 503);
+      assert.deepEqual(response.json(), {
+        message: "Metric ingestion is temporarily unavailable.",
+      });
+    },
+    { capturedLogs },
+  );
+
+  const entry = parseCapturedLogs(capturedLogs).find(
+    (candidate) =>
+      candidate.msg === "OTLP metric publishing failed — all points failed",
+  );
+  assert.ok(entry);
+  assert.equal(entry.normalizedDataPoints, 2);
+  assert.equal(entry.publishedDataPoints, 0);
+  assert.equal(entry.failedDataPoints, 2);
 });
 
 test("the OTLP and legacy metrics routes coexist on separate paths", async () => {
