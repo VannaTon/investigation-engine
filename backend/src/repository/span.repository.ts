@@ -138,28 +138,7 @@ export class SpanRepository {
     from: string,
     to: string,
   ): Promise<string[]> {
-    const result = await clickhouse.query({
-      query: `
-      SELECT DISTINCT trace_id
-      FROM spans
-      WHERE application_id = {applicationId:UUID}
-        AND service = {service:String}
-        AND start_time < {to:DateTime64(3)}
-        AND end_time > {from:DateTime64(3)}
-      ORDER BY trace_id
-    `,
-      query_params: {
-        applicationId,
-        service,
-        from: toClickHouseDateTime64(from),
-        to: toClickHouseDateTime64(to),
-      },
-      format: "JSONEachRow",
-    });
-
-    const rows = await result.json<{ trace_id: string }>();
-
-    return rows.map((row) => row.trace_id);
+    return this.findTraceIds(applicationId, service, from, to, true);
   }
 
   async findCandidateTraceIds(
@@ -167,6 +146,16 @@ export class SpanRepository {
     service: string,
     from: string,
     to: string,
+  ): Promise<string[]> {
+    return this.findTraceIds(applicationId, service, from, to, false);
+  }
+
+  private async findTraceIds(
+    applicationId: string,
+    service: string,
+    from: string,
+    to: string,
+    orderBy: boolean,
   ): Promise<string[]> {
     const result = await clickhouse.query({
       query: `
@@ -176,6 +165,7 @@ export class SpanRepository {
         AND service = {service:String}
         AND start_time < {to:DateTime64(3)}
         AND end_time > {from:DateTime64(3)}
+      ${orderBy ? "ORDER BY trace_id" : ""}
     `,
       query_params: {
         applicationId,
