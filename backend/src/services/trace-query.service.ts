@@ -1,5 +1,6 @@
 import { SpanRepository } from "../repository/span.repository.js";
 import type { Span } from "../types/span.js";
+import type { TraceNode } from "../types/trace-tree.js";
 import { TraceTreeService } from "./trace-tree.service.js";
 
 export class TraceQueryService {
@@ -36,12 +37,10 @@ export class TraceQueryService {
     await this.repository.save(span);
   }
 
-  async findMany(applicationId: string, traceIds: string[]) {
-    const traces = await Promise.all(
+  async findMany(applicationId: string, traceIds: string[]): Promise<TraceNode[][]> {
+    return Promise.all(
       traceIds.map((traceId) => this.find(applicationId, traceId)),
     );
-
-    return traces.flat();
   }
 
   async findTraceIdsForInvestigation(
