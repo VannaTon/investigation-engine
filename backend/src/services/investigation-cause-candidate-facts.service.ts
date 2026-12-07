@@ -164,24 +164,27 @@ export class InvestigationCauseCandidateFactsService {
   }
 
   private indexTrace(node: TraceNode, spanByKey: Map<string, TraceNode>): void {
-    spanByKey.set(`${node.traceId}:${node.spanId}`, node);
-
-    for (const child of node.children) {
-      this.indexTrace(child, spanByKey);
+    const stack: TraceNode[] = [node];
+    while (stack.length > 0) {
+      const current = stack.pop()!;
+      spanByKey.set(`${current.traceId}:${current.spanId}`, current);
+      if (current.children && current.children.length > 0) {
+        stack.push(...current.children);
+      }
     }
   }
 
   private hasErrorDescendant(node: TraceNode): boolean {
-    for (const child of node.children) {
+    const stack: TraceNode[] = [...node.children];
+    while (stack.length > 0) {
+      const child = stack.pop()!;
       if (child.status === "error") {
         return true;
       }
-
-      if (this.hasErrorDescendant(child)) {
-        return true;
+      if (child.children && child.children.length > 0) {
+        stack.push(...child.children);
       }
     }
-
     return false;
   }
 }
