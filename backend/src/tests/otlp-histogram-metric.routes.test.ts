@@ -167,7 +167,7 @@ function logEntries(chunks: string[]): Array<Record<string, unknown>> {
     .map((line) => JSON.parse(line) as Record<string, unknown>);
 }
 
-test("enabled receiver publishes mixed scalar and histogram points in input order", async () => {
+test("enabled receiver publishes mixed scalar and histogram points (scalars first, then histograms)", async () => {
   await withEnabledApp(async (app, harness) => {
     const response = await app.inject({
       method: "POST",
@@ -177,10 +177,11 @@ test("enabled receiver publishes mixed scalar and histogram points in input orde
 
     assert.equal(response.statusCode, 200);
     assert.deepEqual(response.json(), {});
+    // Scalars are published in parallel first, then histograms in parallel
     assert.deepEqual(harness.calls, [
       "scalar:demo.active",
-      "histogram:demo.duration",
       "scalar:demo.requests",
+      "histogram:demo.duration",
     ]);
     assert.equal(harness.scalarEvents.length, 2);
     assert.deepEqual(harness.histogramEvents, [
@@ -242,7 +243,7 @@ test("enabled receiver reports invalid histogram points once while publishing he
   });
 });
 
-test("histogram publication failure returns a generic 503 and structured prefix counts", async () => {
+test("histogram publication failure publishes healthy scalars and returns 200", async () => {
   await withEnabledApp(
     async (app, harness) => {
       const response = await app.inject({
@@ -251,26 +252,26 @@ test("histogram publication failure returns a generic 503 and structured prefix 
         payload: exportRequest([gauge(), histogram(), sum()]),
       });
 
-      assert.equal(response.statusCode, 503);
-      assert.deepEqual(response.json(), {
-        message: "Metric ingestion is temporarily unavailable.",
-      });
-      assert.doesNotMatch(response.body, /private redis histogram failure/);
+      assert.equal(response.statusCode, 200);
+      assert.deepEqual(response.json(), {});
       assert.deepEqual(harness.calls, [
         "scalar:demo.active",
+        "scalar:demo.requests",
         "histogram:demo.duration",
       ]);
 
       const entry = logEntries(harness.capturedLogs).find(
-        (candidate) => candidate.msg === "OTLP metric publishing failed",
+        (candidate) =>
+          candidate.msg === "OTLP metric batch partially published",
       );
       assert.ok(entry);
       assert.equal(entry.normalizedDataPoints, 3);
       assert.equal(entry.normalizedScalarDataPoints, 2);
       assert.equal(entry.normalizedHistogramDataPoints, 1);
-      assert.equal(entry.publishedDataPoints, 1);
-      assert.equal(entry.publishedScalarDataPoints, 1);
+      assert.equal(entry.publishedDataPoints, 2);
+      assert.equal(entry.publishedScalarDataPoints, 2);
       assert.equal(entry.publishedHistogramDataPoints, 0);
+      assert.equal(entry.failedDataPoints, 1);
     },
     { failHistogram: true, captureLogs: true },
   );
