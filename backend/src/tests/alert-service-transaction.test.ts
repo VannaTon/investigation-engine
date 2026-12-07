@@ -24,6 +24,7 @@ function alertRepositoryWith(createCalls: string[]): AlertRepository {
     },
     findAll: async () => [],
     findById: async () => null,
+    findByIdForUpdate: async () => null,
     updateStatus: async () => null,
     findActiveByRuleId: async () => null,
     findActive: async () => [],
@@ -114,4 +115,180 @@ test("AlertService.create rolls back investigation if alert creation fails", asy
   // Investigation should not have been created since alert creation failed
   assert.deepEqual(createCalls, ["alert"]);
   assert.equal(rolledBack, true);
+});
+
+test("AlertService.resolve uses findByIdForUpdate for atomic lock acquisition", async () => {
+  const findByIdForUpdateCalls: string[] = [];
+  const findByIdCalls: string[] = [];
+  const updateStatusCalls: string[] = [];
+  const finalizeCalls: string[] = [];
+
+  const alerts = {
+    findByIdForUpdate: async (id: string) => {
+      findByIdForUpdateCalls.push(id);
+      return {
+        id: "alert-1",
+        applicationId: "app-1",
+        ruleId: "rule-1",
+        status: "firing",
+        title: "High CPU",
+        message: "cpu_usage exceeded threshold",
+        startedAt: "2026-08-15T06:10:12.778Z",
+        resolvedAt: null,
+      } as unknown as Alert;
+    },
+    findById: async (id: string) => {
+      findByIdCalls.push(id);
+      return {
+        id: "alert-1",
+        applicationId: "app-1",
+        ruleId: "rule-1",
+        status: "resolved",
+        title: "High CPU",
+        message: "cpu_usage exceeded threshold",
+        startedAt: "2026-08-15T06:10:12.778Z",
+        resolvedAt: "2026-08-15T06:30:00.000Z",
+      } as unknown as Alert;
+    },
+    updateStatus: async (id: string, status: string) => {
+      updateStatusCalls.push(`${id}:${status}`);
+      return {
+        id: "alert-1",
+        applicationId: "app-1",
+        ruleId: "rule-1",
+        status,
+        title: "High CPU",
+        message: "cpu_usage exceeded threshold",
+        startedAt: "2026-08-15T06:10:12.778Z",
+        resolvedAt: "2026-08-15T06:30:00.000Z",
+      } as unknown as Alert;
+    },
+    findAll: async () => [],
+    findActiveByRuleId: async () => null,
+    findActive: async () => [],
+  } as unknown as AlertRepository;
+
+  const investigations = {
+    finalize: async () => {
+      finalizeCalls.push("finalize");
+    },
+    findByAlertId: async () => null,
+    updateWindow: async () => ({} as any),
+    create: async () => ({} as any),
+  } as unknown as AlertInvestigationRepository;
+
+  const transactionCalls: string[] = [];
+  const transaction = async <T>(work: (client: PoolClient) => Promise<T>): Promise<T> => {
+    transactionCalls.push("begin");
+    const result = await work({} as unknown as PoolClient);
+    transactionCalls.push("commit");
+    return result;
+  };
+
+  const finalizer = { finalizeForAlert: async () => { finalizeCalls.push("finalize"); } } as never;
+  const service = new AlertService(alerts, investigations, finalizer, transaction);
+
+  const alert = await service.resolve("alert-1", 5);
+
+  assert.equal(alert.status, "resolved");
+  // findByIdForUpdate should be called first (FOR UPDATE lock)
+  assert.deepEqual(findByIdForUpdateCalls, ["alert-1"]);
+  // updateStatus should be called since status was "firing"
+  assert.deepEqual(updateStatusCalls, ["alert-1:resolved"]);
+  // findById should be called after update to re-read fresh resolvedAt
+  assert.deepEqual(findByIdCalls, ["alert-1"]);
+  // finalizeForAlert should be called
+  assert.deepEqual(finalizeCalls, ["finalize"]);
+  // Transaction should begin and commit
+  assert.deepEqual(transactionCalls, ["begin", "commit"]);
+});
+
+test("AlertService.resolve skips updateStatus when already resolved", async () => {
+  const updateStatusCalls: string[] = [];
+
+  const alerts = {
+    findByIdForUpdate: async () => ({
+      id: "alert-1",
+      applicationId: "app-1",
+      ruleId: "rule-1",
+      status: "resolved",
+      title: "High CPU",
+      message: "cpu_usage exceeded threshold",
+      startedAt: "2026-08-15T06:10:12.778Z",
+      resolvedAt: "2026-08-15T06:30:00.000Z",
+    } as unknown as Alert),
+    findById: async () => ({
+      id: "alert-1",
+      applicationId: "app-1",
+      ruleId: "rule-1",
+      status: "resolved",
+      title: "High CPU",
+      message: "cpu_usage exceeded threshold",
+      startedAt: "2026-08-15T06:10:12.778Z",
+      resolvedAt: "2026-08-15T06:30:00.000Z",
+    } as unknown as Alert),
+    updateStatus: async () => {
+      updateStatusCalls.push("called");
+      return {} as any;
+    },
+    findAll: async () => [],
+    findActiveByRuleId: async () => null,
+    findActive: async () => [],
+  } as unknown as AlertRepository;
+
+  const investigations = {
+    finalize: async () => {},
+    findByAlertId: async () => null,
+    updateWindow: async () => ({} as any),
+    create: async () => ({} as any),
+  } as unknown as AlertInvestigationRepository;
+
+  const transaction = async <T>(work: (client: PoolClient) => Promise<T>): Promise<T> => {
+    return await work({} as unknown as PoolClient);
+  };
+
+  const finalizer = { finalizeForAlert: async () => {} } as never;
+  const service = new AlertService(alerts, investigations, finalizer, transaction);
+
+  const alert = await service.resolve("alert-1", 5);
+
+  assert.equal(alert.status, "resolved");
+  // updateStatus should NOT be called since alert was already resolved
+  assert.deepEqual(updateStatusCalls, []);
+});
+
+test("AlertService.resolve rejects unsupported status with 409", async () => {
+  const alerts = {
+    findByIdForUpdate: async () => ({
+      id: "alert-1",
+      applicationId: "app-1",
+      ruleId: "rule-1",
+      status: "archived",
+      title: "High CPU",
+      message: "cpu_usage exceeded threshold",
+      startedAt: "2026-08-15T06:10:12.778Z",
+      resolvedAt: null,
+    } as unknown as Alert),
+    findById: async () => null,
+    updateStatus: async () => null,
+    findAll: async () => [],
+    findActiveByRuleId: async () => null,
+    findActive: async () => [],
+  } as unknown as AlertRepository;
+
+  const investigations = {
+    finalize: async () => {},
+    findByAlertId: async () => null,
+    updateWindow: async () => ({} as any),
+    create: async () => ({} as any),
+  } as unknown as AlertInvestigationRepository;
+
+  const transaction = async <T>(work: (client: PoolClient) => Promise<T>): Promise<T> => {
+    return await work({} as unknown as PoolClient);
+  };
+
+  const finalizer = { finalizeForAlert: async () => {} } as never;
+  const service = new AlertService(alerts, investigations, finalizer, transaction);
+
+  await assert.rejects(service.resolve("alert-1", 5), /unsupported lifecycle state/);
 });
