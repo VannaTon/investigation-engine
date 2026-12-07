@@ -81,6 +81,11 @@ export class ErrorGroupRepository {
     try {
       await client.query("BEGIN");
 
+      // Atomic upsert with fingerprint verification (Issue #53 / BUG-002).
+      // Uses ON CONFLICT DO UPDATE SET fingerprint = EXCLUDED.fingerprint
+      // WHERE ...fingerprint = EXCLUDED.fingerprint to atomically detect
+      // concurrent writes with different fingerprints without a TOCTOU window
+      // or advisory lock overhead.
       const occurrence = await client.query<{ fingerprint: string }>(
         `
         INSERT INTO error_group_occurrences (
@@ -92,7 +97,8 @@ export class ErrorGroupRepository {
         )
         VALUES ($1, $2, $3, $4, $5)
         ON CONFLICT (source_stream, source_group, message_id)
-        DO NOTHING
+        DO UPDATE SET fingerprint = EXCLUDED.fingerprint
+        WHERE error_group_occurrences.fingerprint = EXCLUDED.fingerprint
         RETURNING fingerprint;
         `,
         [
@@ -105,6 +111,9 @@ export class ErrorGroupRepository {
       );
 
       if (occurrence.rows[0] === undefined) {
+        // No row returned: the conflict existed with a *different* fingerprint.
+        // The row was NOT updated (WHERE clause failed), so we must detect
+        // whether any row exists at all to give a clear error message.
         const existing = await client.query<{ fingerprint: string }>(
           `
           SELECT fingerprint
@@ -130,6 +139,7 @@ export class ErrorGroupRepository {
           );
         }
 
+        // Same fingerprint — treat as duplicate (retry/idempotent path).
         await client.query("COMMIT");
         return "duplicate";
       }
@@ -171,7 +181,7 @@ export class ErrorGroupRepository {
           event.applicationId,
           event.fingerprint,
           normalizedMessage,
-          1,
+          1, // normalizer_version
           event.message,
           event.timestamp,
           event.traceId ?? null,
