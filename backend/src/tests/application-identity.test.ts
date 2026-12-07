@@ -7,6 +7,7 @@ import {
   ApplicationAuthenticationError,
   ApplicationService,
   hashIngestionKey,
+  parseIngestKey,
 } from "../services/application.service.js";
 import {
   otlpTraceRoute,
@@ -189,7 +190,7 @@ test("ingestion keys are hashed at rest, returned once, and enforce lifecycle", 
   const stored = state.getStoredInput();
 
   assert.ok(stored);
-  assert.match(created.key, /^op_ingest_[a-f0-9]{16}_[A-Za-z0-9_-]{43}$/);
+  assert.match(created.key, /^op_ingest_v1_[a-f0-9]{16}_[A-Za-z0-9_-]{43}$/);
   assert.equal(stored.secretHash, hashIngestionKey(created.key));
   assert.equal("key" in stored, false);
   assert.equal(
@@ -330,7 +331,7 @@ test("application management returns a key once and never leaks it from key list
     assert.equal(createdKey.statusCode, 201);
     assert.match(
       createdKey.json().key,
-      /^op_ingest_[a-f0-9]{16}_[A-Za-z0-9_-]{43}$/,
+      /^op_ingest_v1_[a-f0-9]{16}_[A-Za-z0-9_-]{43}$/,
     );
     assert.equal(createdKey.json().name, "Production collector");
 
@@ -367,3 +368,66 @@ test("application management returns a key once and never leaks it from key list
     await app.close();
   }
 });
+
+test("parseIngestKey parses legacy key format (v0)", () => {
+  const result = parseIngestKey(
+    "op_ingest_aabbccdd11223344_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG",
+  );
+  assert.ok(result);
+  assert.equal(result.version, 0);
+  assert.equal(result.prefix, "aabbccdd11223344");
+  assert.equal(
+    result.secret,
+    "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG",
+  );
+});
+
+test("parseIngestKey parses v1 key format", () => {
+  const result = parseIngestKey(
+    "op_ingest_v1_aabbccdd11223344_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG",
+  );
+  assert.ok(result);
+  assert.equal(result.version, 1);
+  assert.equal(result.prefix, "aabbccdd11223344");
+  assert.equal(
+    result.secret,
+    "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG",
+  );
+});
+
+test("parseIngestKey rejects malformed keys", () => {
+  assert.equal(parseIngestKey(""), null);
+  assert.equal(parseIngestKey("invalid"), null);
+  assert.equal(
+    parseIngestKey("op_ingest_short_secret"),
+    null,
+  );
+  assert.equal(
+    parseIngestKey("op_ingest_v2_aabbccdd11223344_abcdef"),
+    null,
+  );
+  assert.equal(
+    parseIngestKey("op_ingest_aabbccdd11223344"),
+    null,
+  );
+});
+
+test("createIngestKey generates v1 format keys", async () => {
+  const state = harness();
+  const service = new ApplicationService(
+    state.repository as never,
+    "required",
+    deterministicRandom,
+  );
+  const created = await service.createIngestKey(APPLICATION_ID, {
+    name: "Test key",
+  });
+  assert.match(created.key, /^op_ingest_v1_[a-f0-9]{16}_[A-Za-z0-9_-]{43}$/);
+  assert.equal(
+    state.getStoredInput()?.prefix,
+    created.key.split("_")[3],
+  );
+});
+
+console.log("Application identity tests passed.");
+

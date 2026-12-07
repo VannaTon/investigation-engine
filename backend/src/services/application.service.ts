@@ -17,8 +17,40 @@ import {
 
 const APPLICATION_NAME_MAX_LENGTH = 100;
 const KEY_NAME_MAX_LENGTH = 100;
-const INGEST_KEY_PATTERN =
+const INGEST_KEY_PATTERN_V1 =
+  /^op_ingest_v1_([a-f0-9]{16})_([A-Za-z0-9_-]{43})$/;
+const INGEST_KEY_PATTERN_LEGACY =
   /^op_ingest_([a-f0-9]{16})_([A-Za-z0-9_-]{43})$/;
+
+export interface ParsedIngestKey {
+  version: number;
+  prefix: string;
+  secret: string;
+}
+
+export function parseIngestKey(key: string): ParsedIngestKey | null {
+  const v1Match = INGEST_KEY_PATTERN_V1.exec(key);
+  if (v1Match) {
+    const prefix = v1Match[1];
+    const secret = v1Match[2];
+    if (prefix === undefined || secret === undefined) {
+      return null;
+    }
+    return { version: 1, prefix, secret };
+  }
+
+  const legacyMatch = INGEST_KEY_PATTERN_LEGACY.exec(key);
+  if (legacyMatch) {
+    const prefix = legacyMatch[1];
+    const secret = legacyMatch[2];
+    if (prefix === undefined || secret === undefined) {
+      return null;
+    }
+    return { version: 0, prefix, secret };
+  }
+
+  return null;
+}
 
 export class ApplicationInputError extends Error {
   constructor(
@@ -177,7 +209,7 @@ export class ApplicationService {
     );
     const prefix = this.secureRandomBytes(8).toString("hex");
     const secret = this.secureRandomBytes(32).toString("base64url");
-    const key = "op_ingest_" + prefix + "_" + secret;
+    const key = "op_ingest_v1_" + prefix + "_" + secret;
     const created = await this.repository.createIngestKey({
       applicationId,
       name,
@@ -216,14 +248,13 @@ export class ApplicationService {
     }
 
     const bearer = /^Bearer\s+(\S+)$/i.exec(authorization);
-    const parsed =
-      bearer === null ? null : INGEST_KEY_PATTERN.exec(bearer[1] ?? "");
+    const parsed = bearer === null ? null : parseIngestKey(bearer[1] ?? "");
 
     if (parsed === null) {
       throw new ApplicationAuthenticationError("malformed", 401);
     }
 
-    const prefix = parsed[1]!;
+    const prefix = parsed.prefix;
     const key = bearer![1]!;
     const record =
       await this.repository.findKeyForAuthentication(prefix);
