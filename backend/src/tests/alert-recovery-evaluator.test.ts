@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-
+import test from "node:test";
 import type {
   AlertInvestigation,
   AlertInvestigationRepository,
@@ -324,7 +324,6 @@ function createHarness(options?: {
       value: 91,
     },
   ];
-
   const harness = createHarness({ metrics: unhealthyMetrics });
 
   await harness.evaluator.evaluateAll(evaluationNow);
@@ -334,6 +333,98 @@ function createHarness(options?: {
   assert.deepEqual(harness.alertService.resolveCalls, []);
   assert.equal(harness.getAlertUpdateCount(), 0);
   assert.equal(harness.getFinalizeCount(), 0);
+}
+
+// Staleness check uses metric time (not wall clock), so ingestion delay
+// does not cause false staleness when metrics are within staleness window.
+{
+  // Metrics generated 1 minute ago, evaluated now, stalenessMinutes=2.
+  // Latest metric is within staleness window → evaluate for recovery.
+  const delayedMetrics: MetricEvent[] = [
+    {
+      timestamp: "2026-08-15T06:19:00.000Z",
+      service: "auth-service",
+      name: "cpu_usage",
+      type: "gauge",
+      value: 40,
+      unit: "percent",
+    },
+    {
+      timestamp: "2026-08-15T06:20:00.000Z",
+      service: "auth-service",
+      name: "cpu_usage",
+      type: "gauge",
+      value: 40,
+      unit: "percent",
+    },
+  ];
+  const harness = createHarness({ metrics: delayedMetrics });
+
+  await harness.evaluator.evaluateAll(evaluationNow);
+
+  assert.equal(harness.getAlert().status, "resolved");
+  assert.deepEqual(harness.alertService.resolveCalls, [
+    {
+      id: alertId,
+      recoveryWindowMinutes: ruleConfig.recoveryWindowMinutes,
+    },
+  ]);
+}
+
+// Gap in data larger than staleness window causes skip.
+{
+  const gapMetrics: MetricEvent[] = [
+    {
+      timestamp: "2026-08-15T05:50:00.000Z",
+      service: "auth-service",
+      name: "cpu_usage",
+      type: "gauge",
+      value: 40,
+      unit: "percent",
+    },
+    {
+      timestamp: "2026-08-15T06:10:00.000Z",
+      service: "auth-service",
+      name: "cpu_usage",
+      type: "gauge",
+      value: 40,
+      unit: "percent",
+    },
+  ];
+  const harness = createHarness({ metrics: gapMetrics });
+
+  await harness.evaluator.evaluateAll(evaluationNow);
+
+  assert.equal(harness.getAlert().status, "firing");
+  assert.deepEqual(harness.alertService.resolveCalls, []);
+}
+
+// Out-of-order metrics: staleness uses max(timestamp) as reference.
+// Latest metric (06:20) is recent even though older metric exists (06:10).
+{
+  const outOfOrderMetrics: MetricEvent[] = [
+    {
+      timestamp: "2026-08-15T06:20:00.000Z",
+      service: "auth-service",
+      name: "cpu_usage",
+      type: "gauge",
+      value: 40,
+      unit: "percent",
+    },
+    {
+      timestamp: "2026-08-15T06:10:00.000Z",
+      service: "auth-service",
+      name: "cpu_usage",
+      type: "gauge",
+      value: 40,
+      unit: "percent",
+    },
+  ];
+  const harness = createHarness({ metrics: outOfOrderMetrics });
+
+  await harness.evaluator.evaluateAll(evaluationNow);
+
+  assert.equal(harness.getAlert().status, "resolved");
 }
 
 console.log("Alert recovery evaluator tests passed.");

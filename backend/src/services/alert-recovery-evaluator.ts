@@ -49,19 +49,11 @@ export class AlertRecoveryEvaluator {
       return;
     }
 
-    const latestMetric = metrics[metrics.length - 1];
-
-    if (!latestMetric) {
-      return;
-    }
-
-    const latestMetricTime = new Date(latestMetric.timestamp).getTime();
-
-    const ageMs = now.getTime() - latestMetricTime;
-
+    const latestMetricTime = Math.max(
+      ...metrics.map((m) => new Date(m.timestamp).getTime()),
+    );
     const stalenessMs = ruleConfig.stalenessMinutes * 60 * 1000;
-
-    if (ageMs > stalenessMs) {
+    if (now.getTime() - latestMetricTime > stalenessMs) {
       return;
     }
 
