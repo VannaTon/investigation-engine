@@ -360,12 +360,18 @@ test("MetricRepository pagination across mixed timestamps has no duplicates", as
     metricRow("2026-08-15 06:10:12.779", "bbbbbbbb-0000-0000-0000-000000000004"),
   ];
 
+  let pageIndex = 0;
   let cursor: string | undefined;
   const allUuids: string[] = [];
   const repository = new MetricRepository();
 
   while (true) {
-    mockRows = rows;
+    const pageStart = pageIndex * 2;
+    const remaining = rows.length - pageStart;
+    const rowsToReturn = remaining > 2 ? 3 : remaining;
+    mockRows = rows.slice(pageStart, pageStart + rowsToReturn);
+    pageIndex++;
+
     const result = await repository.find({
       applicationId: LOCAL_DEVELOPMENT_APPLICATION_ID,
       ...(cursor ? { cursor } : {}),
