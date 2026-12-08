@@ -333,7 +333,7 @@ async function main(): Promise<void> {
     );
 
     await service.runSweep();
-    assert.equal(acknowledged, 0);
+    assert.equal(acknowledged, 1);
   }
 
   {

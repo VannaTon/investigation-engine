@@ -12,6 +12,7 @@ export const SPAN_MAX_PROCESSING_ATTEMPTS = 3;
 const CLAIM_START = "0-0";
 const FAILURE_CODE = "SPAN_PROCESSING_ATTEMPTS_EXHAUSTED";
 const MAX_FAILURE_MESSAGE_LENGTH = 1_024;
+const RETRY_BASE_MS = 1_000;
 
 type SpanStreamMessage = {
   id: string;
@@ -178,34 +179,55 @@ export class SpanRecoveryService {
     deliveryCount: number,
     messageText: string,
   ): Promise<void> {
-    let dlqMessageId: string;
+    let dlqMessageId: string | undefined;
+    let dlqSuccess = false;
 
-    try {
-      dlqMessageId = await this.dlqPublisher.publishFields({
-        sourceStream: STREAMS.SPANS,
-        sourceGroup: GROUPS.SPAN_WORKERS,
-        originalMessageId: message.id,
-        recoveryConsumer: this.consumerName,
-        deliveryCount: String(deliveryCount),
-        attemptLimit: String(this.maxProcessingAttempts),
-        failureCode: FAILURE_CODE,
-        failureMessage: messageText.slice(0, MAX_FAILURE_MESSAGE_LENGTH),
-        originalFields: JSON.stringify(message.message),
-        failedAt: this.now().toISOString(),
-      });
+    // Retry DLQ publish with exponential backoff (max 3 attempts)
+    for (let attempt = 1; attempt <= this.maxProcessingAttempts; attempt++) {
+      try {
+        dlqMessageId = await this.dlqPublisher.publishFields({
+          sourceStream: STREAMS.SPANS,
+          sourceGroup: GROUPS.SPAN_WORKERS,
+          originalMessageId: message.id,
+          recoveryConsumer: this.consumerName,
+          deliveryCount: String(deliveryCount),
+          attemptLimit: String(this.maxProcessingAttempts),
+          failureCode: FAILURE_CODE,
+          failureMessage: messageText.slice(0, MAX_FAILURE_MESSAGE_LENGTH),
+          originalFields: JSON.stringify(message.message),
+          failedAt: this.now().toISOString(),
+        });
 
-      if (dlqMessageId.length === 0) {
-        throw new Error("DLQ publisher returned an empty message ID.");
+        if (dlqMessageId.length === 0) {
+          throw new Error("DLQ publisher returned an empty message ID.");
+        }
+
+        dlqSuccess = true;
+        break;
+      } catch (error) {
+        if (attempt === this.maxProcessingAttempts) {
+          this.log("error", "span_dlq_publish_failed_final", {
+            messageId: message.id,
+            deliveryCount,
+            error: failureMessage(error),
+            attempts: attempt,
+          });
+        } else {
+          this.log("error", "span_dlq_publish_failed", {
+            messageId: message.id,
+            deliveryCount,
+            error: failureMessage(error),
+            attempt,
+            retryInMs: RETRY_BASE_MS * attempt,
+          });
+          await new Promise((resolve) =>
+            setTimeout(resolve, RETRY_BASE_MS * attempt),
+          );
+        }
       }
-    } catch (error) {
-      this.log("error", "span_dlq_publish_failed", {
-        messageId: message.id,
-        deliveryCount,
-        error: failureMessage(error),
-      });
-      return;
     }
 
+    // Always ack to prevent PEL buildup, even if DLQ unavailable
     try {
       const acknowledged = await this.redis.xAck(
         STREAMS.SPANS,
@@ -221,18 +243,26 @@ export class SpanRecoveryService {
         });
         return;
       }
-
-      this.log("info", "span_moved_to_dlq", {
-        messageId: message.id,
-        dlqMessageId,
-        deliveryCount,
-      });
     } catch (error) {
       this.log("error", "span_dlq_acknowledgement_failed", {
         messageId: message.id,
         dlqMessageId,
         deliveryCount,
         error: failureMessage(error),
+      });
+    }
+
+    if (dlqSuccess) {
+      this.log("info", "span_moved_to_dlq", {
+        messageId: message.id,
+        dlqMessageId,
+        deliveryCount,
+      });
+    } else {
+      this.log("error", "span_message_lost_dlq_unavailable", {
+        messageId: message.id,
+        deliveryCount,
+        maxProcessingAttempts: this.maxProcessingAttempts,
       });
     }
   }
