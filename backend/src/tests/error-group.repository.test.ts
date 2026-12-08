@@ -233,3 +233,69 @@ test("upsertOnce: rollback issued on error", async () => {
 });
 
 console.log("Error group upsertOnce atomicity tests passed.");
+
+// --------------------------------------------------
+// AC1: 10 concurrent upsertOnce calls with same message ID but different
+// fingerprints → exactly 1 recorded, 9 fail with clear error.
+// Simulated via mock that returns row for first call, then conflict for rest.
+// --------------------------------------------------
+test("AC1: concurrent upsertOnce same message ID, different fingerprints → exactly 1 recorded, rest fail", async () => {
+  let callCount = 0;
+  const repository = new ErrorGroupRepository(
+    makeMockDatabase((sql: string) => {
+      const normalized = sql.trim().replace(/\s+/g, " ");
+      if (normalized.startsWith("BEGIN")) {
+        return { rows: [] };
+      }
+      if (normalized.startsWith("INSERT INTO error_group_occurrences")) {
+        callCount += 1;
+        // First call succeeds (row returned), subsequent calls conflict
+        if (callCount === 1) {
+          return { rows: [{ fingerprint: "fingerprint-a" }] };
+        }
+        // Conflict - no row returned (WHERE fingerprint match fails)
+        return { rows: [] };
+      }
+      if (normalized.startsWith("SELECT fingerprint")) {
+        // Existing fingerprint is different from what caller wants
+        return { rows: [{ fingerprint: "fingerprint-b" }] };
+      }
+      if (normalized.startsWith("INSERT INTO error_groups")) {
+        return { rows: [] };
+      }
+      if (normalized === "COMMIT") {
+        return { rows: [] };
+      }
+      return { rows: [] };
+    }) as never,
+  );
+
+  const results = await Promise.allSettled(
+    Array.from({ length: 10 }).map((_, i) =>
+      repository.upsertOnce(
+        {
+          ...logEvent,
+          fingerprint: i === 0 ? "fingerprint-a" : `fingerprint-conflict-${i}`,
+        },
+        "normalized message",
+        identity,
+      ),
+    ),
+  );
+
+  const fulfilled = results.filter((r) => r.status === "fulfilled");
+  const rejected = results.filter((r) => r.status === "rejected");
+
+  // Exactly 1 call succeeded (the first one with fingerprint-a)
+  assert.equal(fulfilled.length, 1);
+  assert.equal((fulfilled[0] as PromiseFulfilledResult<string>).value, "recorded");
+
+  // 9 calls failed with fingerprint mismatch error
+  assert.equal(rejected.length, 9);
+  for (const r of rejected) {
+    assert.ok(
+      (r as PromiseRejectedResult).reason.message.includes("different fingerprint"),
+      `Expected fingerprint mismatch error, got: ${(r as PromiseRejectedResult).reason.message}`,
+    );
+  }
+});
