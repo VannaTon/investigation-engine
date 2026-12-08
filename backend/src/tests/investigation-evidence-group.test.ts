@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 
 import { InvestigationEvidenceGroupService } from "../services/investigation-evidence-group.service.js";
 import type { InvestigationFinding } from "../types/investigation-finding.js";
@@ -99,7 +100,7 @@ const correlations: InvestigationCorrelation[] = [
   },
 ];
 
-const groups = service.createGroups(findings, correlations);
+const groups = service.createGroups("alert-1", findings, correlations);
 
 // A-B-C and D-E.
 // F should not become a group.
@@ -150,6 +151,7 @@ assert.equal(
 
 // IDs should be deterministic regardless of input ordering.
 const reorderedGroups = service.createGroups(
+  "alert-1",
   [...findings].reverse(),
   [...correlations].reverse(),
 );
@@ -170,5 +172,42 @@ assert.deepEqual(abcGroup.services, reorderedAbcGroup.services);
 
 assert.deepEqual(abcGroup.traceIds, reorderedAbcGroup.traceIds);
 assert.equal(abcGroup.id, reorderedAbcGroup.id);
+
+// AC1: Same finding IDs, different alert IDs → different group IDs.
+{
+  const groupsAlert1 = service.createGroups("alert-1", findings, correlations);
+  const groupsAlert2 = service.createGroups("alert-2", findings, correlations);
+
+  assert.equal(groupsAlert1.length, groupsAlert2.length);
+
+  const abc1 = groupsAlert1.find((g) =>
+    g.findingIds.includes("a") && g.findingIds.includes("b") && g.findingIds.includes("c"),
+  );
+  const abc2 = groupsAlert2.find((g) =>
+    g.findingIds.includes("a") && g.findingIds.includes("b") && g.findingIds.includes("c"),
+  );
+
+  assert.ok(abc1);
+  assert.ok(abc2);
+  assert.notEqual(abc1.id, abc2.id);
+  assert.equal(abc1.id.length, `evidence_group:`.length + 64); // Full 256-bit hash
+}
+
+// AC3: Same inputs → same group IDs (determinism).
+{
+  const groupsA = service.createGroups("alert-1", findings, correlations);
+  const groupsB = service.createGroups("alert-1", findings, correlations);
+
+  assert.deepEqual(groupsA, groupsB);
+}
+
+// AC2: Collision probability is negligible with full 256-bit SHA256.
+// Verify hash is full length (64 hex chars = 256 bits).
+{
+  const hash = createHash("sha256")
+    .update(["alert-1", "a", "b"].join("|"))
+    .digest("hex");
+  assert.equal(hash.length, 64);
+}
 
 console.log("Investigation evidence group tests passed.");

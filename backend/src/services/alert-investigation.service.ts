@@ -291,6 +291,7 @@ export class AlertInvestigationService {
       integrityIssues,
     );
     const evidenceGroups = this.evidenceGroupService.createGroups(
+      alertId,
       findings,
       correlations,
     );

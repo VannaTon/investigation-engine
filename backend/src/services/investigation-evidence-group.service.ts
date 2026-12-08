@@ -6,6 +6,7 @@ import type { InvestigationEvidenceGroup } from "../types/investigation-evidence
 
 export class InvestigationEvidenceGroupService {
   createGroups(
+    alertId: string,
     findings: InvestigationFinding[],
     correlations: InvestigationCorrelation[],
   ): InvestigationEvidenceGroup[] {
@@ -47,7 +48,7 @@ export class InvestigationEvidenceGroupService {
         continue;
       }
 
-      groups.push(this.buildGroup(component, findings, correlations));
+      groups.push(this.buildGroup(alertId, component, findings, correlations));
     }
 
     return groups;
@@ -88,6 +89,7 @@ export class InvestigationEvidenceGroupService {
   }
 
   private buildGroup(
+    alertId: string,
     findingIds: string[],
     findings: InvestigationFinding[],
     correlations: InvestigationCorrelation[],
@@ -147,9 +149,8 @@ export class InvestigationEvidenceGroupService {
     const sortedFindingIds = [...findingIds].sort();
 
     const hash = createHash("sha256")
-      .update(sortedFindingIds.join("|"))
-      .digest("hex")
-      .slice(0, 16);
+      .update([alertId, ...sortedFindingIds].join("|"))
+      .digest("hex");
 
     return {
       id: `evidence_group:${hash}`,
