@@ -300,4 +300,97 @@ test("Legacy timestamp-only cursor is invalidated after migration", async () => 
   assert.ok(!cursorSql.includes("cursor_uuid"));
 });
 
+test("MetricRepository pagination returns all rows with identical timestamps exactly once", async () => {
+  // AC1: 10 metrics with same timestamp, limit=3 → all 10 across 4 pages (3,3,3,1)
+  const rows: Record<string, unknown>[] = [];
+  for (let i = 0; i < 10; i++) {
+    rows.push(
+      metricRow(
+        "2026-08-15 06:10:12.778",
+        `bbbbbbbb-0000-0000-0000-${String(i).padStart(12, "0")}`,
+      ),
+    );
+  }
+
+  let pageIndex = 0;
+  let cursor: string | undefined;
+  const allUuids: string[] = [];
+  const repository = new MetricRepository();
+
+  while (true) {
+    const pageStart = pageIndex * 3;
+    const remaining = rows.length - pageStart;
+    const rowsToReturn = remaining > 3 ? 4 : remaining;
+    mockRows = rows.slice(pageStart, pageStart + rowsToReturn);
+    pageIndex++;
+
+    const result = await repository.find({
+      applicationId: LOCAL_DEVELOPMENT_APPLICATION_ID,
+      ...(cursor ? { cursor } : {}),
+      limit: 3,
+    });
+
+    for (const metric of result.data) {
+      if (metric.row_uuid) {
+        allUuids.push(metric.row_uuid);
+      }
+    }
+    cursor = result.nextCursor;
+
+    if (!result.hasMore || !cursor) {
+      break;
+    }
+  }
+
+  assert.equal(allUuids.length, 10, "All 10 rows should be returned exactly once");
+  const uniqueUuids = new Set(allUuids);
+  assert.equal(
+    uniqueUuids.size,
+    10,
+    "All row_uuids should be unique",
+  );
+});
+
+test("MetricRepository pagination across mixed timestamps has no duplicates", async () => {
+  // AC2: timestamps T, T, T+1ms, T+1ms → no duplicates across page boundaries
+  const rows: Record<string, unknown>[] = [
+    metricRow("2026-08-15 06:10:12.778", "bbbbbbbb-0000-0000-0000-000000000001"),
+    metricRow("2026-08-15 06:10:12.778", "bbbbbbbb-0000-0000-0000-000000000002"),
+    metricRow("2026-08-15 06:10:12.779", "bbbbbbbb-0000-0000-0000-000000000003"),
+    metricRow("2026-08-15 06:10:12.779", "bbbbbbbb-0000-0000-0000-000000000004"),
+  ];
+
+  let cursor: string | undefined;
+  const allUuids: string[] = [];
+  const repository = new MetricRepository();
+
+  while (true) {
+    mockRows = rows;
+    const result = await repository.find({
+      applicationId: LOCAL_DEVELOPMENT_APPLICATION_ID,
+      ...(cursor ? { cursor } : {}),
+      limit: 2,
+    });
+
+    for (const metric of result.data) {
+      if (metric.row_uuid) {
+        allUuids.push(metric.row_uuid);
+      }
+    }
+    cursor = result.nextCursor;
+
+    if (!result.hasMore || !cursor) {
+      break;
+    }
+  }
+
+  assert.equal(allUuids.length, 4, "All 4 rows should be returned exactly once");
+  const uniqueUuids = new Set(allUuids);
+  assert.equal(
+    uniqueUuids.size,
+    4,
+    "No duplicate row_uuids across page boundaries",
+  );
+});
+
 console.log("Cursor pagination tiebreaker tests passed.");
