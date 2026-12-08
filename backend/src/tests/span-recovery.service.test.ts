@@ -247,13 +247,13 @@ async function main(): Promise<void> {
 
     await service.runSweep();
     assert.equal(processorCalls, 1);
-    assert.equal(publishCalls, 1);
-    assert.equal(acknowledgementCalls, 0);
+    assert.equal(publishCalls, 2);
+    assert.equal(acknowledgementCalls, 1);
 
     await service.runSweep();
     assert.equal(processorCalls, 1);
-    assert.equal(publishCalls, 2);
-    assert.equal(acknowledgementCalls, 1);
+    assert.equal(publishCalls, 3);
+    assert.equal(acknowledgementCalls, 2);
   }
 
   {

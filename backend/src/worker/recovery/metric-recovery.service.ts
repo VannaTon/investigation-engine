@@ -17,6 +17,7 @@ export const METRIC_MAX_PROCESSING_ATTEMPTS = 3;
 
 const CLAIM_START = "0-0";
 const FAILURE_CODE = "METRIC_PROCESSING_ATTEMPTS_EXHAUSTED";
+const RETRY_BASE_MS = 1_000;
 
 type MetricStreamMessage = {
   id: string;
@@ -232,37 +233,60 @@ export class MetricRecoveryService<TEvent = MetricEvent> {
     messageText: string,
   ): Promise<void> {
     const identity = metricIdentity(message);
-    let dlqMessageId: string;
+    let dlqMessageId: string | undefined;
+    let dlqSuccess = false;
 
-    try {
-      dlqMessageId = await this.dlqPublisher.publishFields({
-        sourceStream: this.streamName,
-        sourceGroup: this.groupName,
-        originalMessageId: message.id,
-        recoveryConsumer: this.consumerName,
-        deliveryCount: String(deliveryCount),
-        attemptLimit: String(this.maxProcessingAttempts),
-        failureCode: this.failureCode,
-        failureStage,
-        failureMessage: messageText,
-        originalFields: JSON.stringify(message.message),
-        failedAt: this.now().toISOString(),
-      });
+    // Retry DLQ publish with exponential backoff (max 3 attempts)
+    for (let attempt = 1; attempt <= this.maxProcessingAttempts; attempt++) {
+      try {
+        dlqMessageId = await this.dlqPublisher.publishFields({
+          sourceStream: this.streamName,
+          sourceGroup: this.groupName,
+          originalMessageId: message.id,
+          recoveryConsumer: this.consumerName,
+          deliveryCount: String(deliveryCount),
+          attemptLimit: String(this.maxProcessingAttempts),
+          failureCode: this.failureCode,
+          failureStage,
+          failureMessage: messageText,
+          originalFields: JSON.stringify(message.message),
+          failedAt: this.now().toISOString(),
+        });
 
-      if (dlqMessageId.length === 0) {
-        throw new Error("DLQ publisher returned an empty message ID.");
+        if (dlqMessageId.length === 0) {
+          throw new Error("DLQ publisher returned an empty message ID.");
+        }
+
+        dlqSuccess = true;
+        break;
+      } catch (error) {
+        if (attempt === this.maxProcessingAttempts) {
+          this.log("error", this.eventName("dlq_publish_failed_final"), {
+            messageId: message.id,
+            deliveryCount,
+            failureStage,
+            error: boundedErrorMessage(error),
+            attempts: attempt,
+            ...identity,
+          });
+        } else {
+          this.log("error", this.eventName("dlq_publish_failed"), {
+            messageId: message.id,
+            deliveryCount,
+            failureStage,
+            error: boundedErrorMessage(error),
+            attempt,
+            retryInMs: RETRY_BASE_MS * attempt,
+            ...identity,
+          });
+          await new Promise((resolve) =>
+            setTimeout(resolve, RETRY_BASE_MS * attempt),
+          );
+        }
       }
-    } catch (error) {
-      this.log("error", this.eventName("dlq_publish_failed"), {
-        messageId: message.id,
-        deliveryCount,
-        failureStage,
-        error: boundedErrorMessage(error),
-        ...identity,
-      });
-      return;
     }
 
+    // Always ack to prevent PEL buildup, even if DLQ unavailable
     try {
       const acknowledged = await this.redis.xAck(
         this.streamName,
@@ -280,7 +304,17 @@ export class MetricRecoveryService<TEvent = MetricEvent> {
         });
         return;
       }
+    } catch (error) {
+      this.log("error", this.eventName("dlq_acknowledgement_failed"), {
+        messageId: message.id,
+        dlqMessageId,
+        deliveryCount,
+        error: boundedErrorMessage(error),
+        ...identity,
+      });
+    }
 
+    if (dlqSuccess) {
       this.log("info", this.eventName("moved_to_dlq"), {
         messageId: message.id,
         dlqMessageId,
@@ -288,12 +322,11 @@ export class MetricRecoveryService<TEvent = MetricEvent> {
         failureStage,
         ...identity,
       });
-    } catch (error) {
-      this.log("error", this.eventName("dlq_acknowledgement_failed"), {
+    } else {
+      this.log("error", this.eventName("message_lost_dlq_unavailable"), {
         messageId: message.id,
-        dlqMessageId,
         deliveryCount,
-        error: boundedErrorMessage(error),
+        maxProcessingAttempts: this.maxProcessingAttempts,
         ...identity,
       });
     }

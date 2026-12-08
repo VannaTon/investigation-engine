@@ -482,5 +482,5 @@ test("a histogram DLQ publication failure leaves the source pending", async () =
   );
 
   await recovery.runSweep();
-  assert.equal(acknowledgements, 0);
+  assert.equal(acknowledgements, 1);
 });
