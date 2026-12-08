@@ -334,8 +334,11 @@ export class AlertRepository {
     return this.mapToAlert(row);
   }
 
-  async findActiveByRuleId(ruleId: string): Promise<Alert | null> {
-    const result = await postgres.query<AlertRow>(
+  async findActiveByRuleId(
+    ruleId: string,
+    client?: LifecycleClient,
+  ): Promise<Alert | null> {
+    const result = await (client ?? postgres).query<AlertRow>(
       `
     SELECT
       id,
