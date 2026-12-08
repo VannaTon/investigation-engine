@@ -13,7 +13,7 @@ type AlertRuleRow = {
   config: AlertRule["config"];
   created_at: string;
   updated_at: string;
-  revision_epoch?: string;
+  revision: number;
 };
 
 type CreateRuleInput = {
@@ -216,16 +216,13 @@ export class AlertRuleRepository {
     if (rule.type !== "metric_threshold") {
       throw new AlertRuleInputError(400, "Only metric threshold rules can be edited here.");
     }
-    if (typeof row.revision_epoch !== "string") {
-      throw new Error("Missing alert rule revision metadata.");
-    }
-    return { rule, revisionToken: alertRuleRevisionToken(rule, row.revision_epoch) };
+    return { rule, revisionToken: alertRuleRevisionToken(rule, row.revision) };
   }
 
   async editContext(id: string): Promise<AlertRuleEditContext> {
     const result = await this.pool.query<AlertRuleRow>(
       `SELECT id, application_id, name, type, enabled, config, created_at, updated_at,
-        EXTRACT(EPOCH FROM updated_at)::text AS revision_epoch
+        revision
        FROM alert_rules WHERE id = $1;`,
       [id],
     );
@@ -253,10 +250,12 @@ export class AlertRuleRepository {
       }
 
       // Keep the original name/config and every historical alert reference intact.
-      // Advance the precise revision even when the original was already disabled.
+      // Advance the revision monotonically — independent of clock_timestamp(),
+      // which can jump on NTP adjustments.
       await connection.query(
         `UPDATE alert_rules SET enabled = false,
-          updated_at = GREATEST(clock_timestamp(), updated_at + INTERVAL '1 microsecond')
+          updated_at = now(),
+          revision = revision + 1
          WHERE id = $1;`,
         [id],
       );

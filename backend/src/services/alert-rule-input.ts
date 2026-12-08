@@ -138,11 +138,11 @@ function canonical(value: unknown): unknown {
   return value;
 }
 
-export function alertRuleRevisionToken(rule: AlertRule, revisionEpoch: string): string {
-  // PostgreSQL's exact epoch string retains microseconds and is timezone independent.
-  // Public updatedAt may have passed through a JavaScript Date and lost precision.
+export function alertRuleRevisionToken(rule: AlertRule, revision: number): string {
+  // A dedicated monotonic revision column is timezone independent and immune
+  // to NTP clock adjustments, unlike clock_timestamp()-based epochs.
   return createHash("sha256").update(JSON.stringify(canonical({
     id: rule.id, applicationId: rule.applicationId, name: rule.name, type: rule.type, enabled: rule.enabled,
-    config: rule.config, revisionEpoch,
+    config: rule.config, revision,
   }))).digest("hex");
 }

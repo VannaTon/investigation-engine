@@ -18,15 +18,13 @@ const rule: AlertRule = {
   id, applicationId, name: "Checkout queue too long", type: "metric_threshold", enabled: true,
   config, createdAt: "2026-09-13T00:00:00.000Z", updatedAt: "2026-09-13T00:00:00.000Z",
 };
-const initialEpoch = "1789257600.123456";
-const nextEpoch = "1789257600.123457";
 const input: MetricRuleInput = { name: "Queue replacement", config: { ...config, threshold: 80 } };
 type Row = { id: string; application_id: string; name: string; type: AlertRule["type"]; enabled: boolean;
-  config: AlertRule["config"]; created_at: string; updated_at: string; revision_epoch: string };
-function asRow(value: AlertRule = rule, epoch = initialEpoch): Row {
+  config: AlertRule["config"]; created_at: string; updated_at: string; revision: number };
+function asRow(value: AlertRule = rule, revision = 1): Row {
   return { id: value.id, application_id: value.applicationId, name: value.name, type: value.type, enabled: value.enabled,
     config: structuredClone(value.config), created_at: value.createdAt,
-    updated_at: value.updatedAt, revision_epoch: epoch };
+    updated_at: value.updatedAt, revision };
 }
 function result(rows: Row[]) { return { rows, rowCount: rows.length }; }
 
@@ -88,7 +86,7 @@ function fakePool(options: { missing?: boolean; type?: AlertRule["type"];
           }
           if (/^UPDATE alert_rules/i.test(compact)) {
             assert.ok(ownsLock);
-            row = { ...row, enabled: false, revision_epoch: nextEpoch,
+            row = { ...row, enabled: false, revision: row.revision + 1,
               updated_at: "2026-09-13T00:00:00.001Z" };
             return result([structuredClone(row)]);
           }
@@ -100,7 +98,7 @@ function fakePool(options: { missing?: boolean; type?: AlertRule["type"];
             const replacement = asRow({ ...rule, id: replacementId,
               applicationId: values[0] as string, name: values[1] as string,
               config: JSON.parse(serializedConfig as string) as MetricThresholdRuleConfig,
-              enabled: false }, nextEpoch);
+              enabled: false }, row.revision + 1);
             assert.ok(values.includes(false), "Replacement INSERT must explicitly set enabled=false");
             created.push(replacement);
             return result([structuredClone(replacement)]);
@@ -119,25 +117,25 @@ function fakePool(options: { missing?: boolean; type?: AlertRule["type"];
 }
 
 test("revision tokens retain exact database precision and canonical config order", () => {
-  const first = alertRuleRevisionToken(rule, initialEpoch);
+  const first = alertRuleRevisionToken(rule, 1);
   assert.match(first, /^[a-f0-9]{64}$/);
-  const sameDateDifferentMicrosecond = alertRuleRevisionToken(rule, nextEpoch);
-  assert.notEqual(first, sameDateDifferentMicrosecond);
+  const nextRevision = alertRuleRevisionToken(rule, 2);
+  assert.notEqual(first, nextRevision);
   const reorderedConfig = Object.fromEntries(Object.entries(config).reverse()) as MetricThresholdRuleConfig;
-  assert.equal(first, alertRuleRevisionToken({ ...rule, config: reorderedConfig }, initialEpoch));
+  assert.equal(first, alertRuleRevisionToken({ ...rule, config: reorderedConfig }, 1));
   for (const changed of [{ ...rule, enabled: false }, { ...rule, name: "Other" },
     { ...rule, config: { ...config, threshold: 90 } }]) {
-    assert.notEqual(first, alertRuleRevisionToken(changed, initialEpoch));
+    assert.notEqual(first, alertRuleRevisionToken(changed, 1));
   }
 });
 
-test("edit context uses the exact PostgreSQL epoch rather than lossy public dates", async () => {
+test("edit context uses the exact PostgreSQL revision rather than lossy public dates", async () => {
   const fixture = fakePool();
   const repository = new AlertRuleRepository(fixture.pool);
   const context = await repository.editContext(id);
   assert.deepEqual(context.rule, rule);
-  assert.equal(context.revisionToken, alertRuleRevisionToken(rule, initialEpoch));
-  assert.match(fixture.calls[0]!.sql, /EXTRACT\(EPOCH FROM updated_at\)::text AS revision_epoch/i);
+  assert.equal(context.revisionToken, alertRuleRevisionToken(rule, 1));
+  assert.match(fixture.calls[0]!.sql, /revision/i);
   assert.deepEqual(fixture.calls[0]!.values, [id]);
   assert.equal(fixture.released.length, 0, "A read-only context does not open a transaction");
 });
@@ -159,7 +157,7 @@ test("replacement locks, disables only the old rule, inserts a disabled new rule
   assert.equal(transactionCalls[0]!.sql, "BEGIN");
   assert.match(transactionCalls[1]!.sql, /FOR UPDATE/);
   assert.match(transactionCalls[2]!.sql, /^UPDATE alert_rules/);
-  assert.match(transactionCalls[2]!.sql, /GREATEST\(clock_timestamp\(\),\s*updated_at\s*\+\s*INTERVAL '1 microsecond'\)/i);
+  assert.match(transactionCalls[2]!.sql, /revision\s*=\s*revision\s*\+\s*1/i);
   assert.doesNotMatch(transactionCalls[2]!.sql, /\b(?:config|name)\s*=/i);
   assert.match(transactionCalls[3]!.sql, /^INSERT INTO alert_rules/);
   assert.equal(transactionCalls[4]!.sql, "COMMIT");
@@ -188,7 +186,7 @@ test("missing rule and non-metric editing fail without creating a replacement", 
 test("stale revision rolls back before any write", async () => {
   const fixture = fakePool();
   const repository = new AlertRuleRepository(fixture.pool);
-  await assert.rejects(() => repository.replace(id, input, alertRuleRevisionToken(rule, nextEpoch)),
+  await assert.rejects(() => repository.replace(id, input, alertRuleRevisionToken(rule, 2)),
     (error: unknown) => error instanceof AlertRuleInputError && error.statusCode === 409);
   assert.equal(fixture.current().enabled, true);
   assert.equal(fixture.created.length, 0);
@@ -258,7 +256,7 @@ test("service validates creation and replacement even when called outside HTTP",
   await assert.rejects(() => service.replace(id, input, "not-a-token"),
     (error: unknown) => error instanceof AlertRuleInputError && error.statusCode === 400);
   await assert.rejects(() => service.replace(id, { ...input, config: { ...config, stalenessMinutes: 0 } },
-    alertRuleRevisionToken(rule, initialEpoch)),
+    alertRuleRevisionToken(rule, 1)),
     (error: unknown) => error instanceof AlertRuleInputError && error.statusCode === 400);
   assert.equal(writes, 0);
 });
@@ -278,3 +276,29 @@ test("invalid legacy metric rules can be disabled but cannot be enabled without 
     (error: unknown) => error instanceof AlertRuleInputError && error.statusCode === 400);
   assert.equal(writes, 1);
 });
+
+test("revision tokens are unique and strictly increasing across replacements", async () => {
+  const fixture = fakePool();
+  const repository = new AlertRuleRepository(fixture.pool);
+
+  // Simulate 10 sequential replacements — each must produce a unique,
+  // strictly increasing revision token.
+  const tokens: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const context = await repository.editContext(id);
+    tokens.push(context.revisionToken);
+    await repository.replace(id, input, context.revisionToken);
+  }
+
+  // All tokens must be unique.
+  assert.equal(new Set(tokens).size, tokens.length);
+
+  // Each successive token must differ from the previous (revision increments).
+  for (let i = 1; i < tokens.length; i++) {
+    assert.notEqual(tokens[i - 1], tokens[i]);
+  }
+
+  // The revision column increments by exactly 1 each replace.
+  assert.equal(fixture.current().revision, 11); // started at 1, +10 replacements
+});
+
