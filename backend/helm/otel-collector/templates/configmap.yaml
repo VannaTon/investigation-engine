@@ -10,9 +10,9 @@ data:
       otlp:
         protocols:
           grpc:
-            endpoint: 0.0.0.0:{{ .Values.service.port }}
+            endpoint: {{ .Values.receivers.otlp.protocols.grpc.endpoint | quote }}
           http:
-            endpoint: 0.0.0.0:{{ .Values.service.otlpHttpPort }}
+            endpoint: {{ .Values.receivers.otlp.protocols.http.endpoint | quote }}
     exporters:
       logging:
         loglevel: debug

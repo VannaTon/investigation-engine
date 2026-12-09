@@ -18,6 +18,14 @@ service:
   port: 4317
   otlpHttpPort: 4318
 
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: "0.0.0.0:4317"
+      http:
+        endpoint: "0.0.0.0:4318"
+
 resources: {}
   # limits:
   #   cpu: 100m
