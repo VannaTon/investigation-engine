@@ -33,6 +33,11 @@ data:
         send_batch_size: {{ .Values.processors.batch.send_batch_size }}
         send_batch_max_size: {{ .Values.processors.batch.send_batch_max_size }}
     exporters:
+      otlphttp:
+        endpoint: {{ .Values.exporters.otlphttp.endpoint | quote }}
+        headers:
+          Authorization: {{ .Values.exporters.otlphttp.headers.Authorization | quote }}
+        compression: {{ .Values.exporters.otlphttp.compression }}
       logging:
         loglevel: debug
     service:
@@ -40,12 +45,12 @@ data:
         metrics:
           receivers: [otlp]
           processors: [memory_limiter, k8sattributes, batch]
-          exporters: [logging]
+          exporters: [otlphttp, logging]
         logs:
           receivers: [otlp]
           processors: [memory_limiter, k8sattributes, batch]
-          exporters: [logging]
+          exporters: [otlphttp, logging]
         traces:
           receivers: [otlp]
           processors: [memory_limiter, k8sattributes, batch]
-          exporters: [logging]
+          exporters: [otlphttp, logging]

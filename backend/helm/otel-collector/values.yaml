@@ -58,9 +58,20 @@ resources: {}
   #   memory: 128Mi
 
 investigationEngine:
-  host: "investigation-engine-backend"
+  host: "investigation-engine-api"
   port: 3000
-  otlpPath: "/otlp/v1/metrics"
+  otlpPath: "/v1/otlp"
+  ingestKey: ""
+  ingestKeyRef:
+    name: investigation-engine-ingest-key
+    key: key
+
+exporters:
+  otlphttp:
+    endpoint: "http://{{ .Values.investigationEngine.host }}:{{ .Values.investigationEngine.port }}{{ .Values.investigationEngine.otlpPath }}"
+    headers:
+      Authorization: "Bearer {{ .Values.investigationEngine.ingestKey }}"
+    compression: gzip
 
 autoscaling:
   enabled: false
