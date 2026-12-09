@@ -13,6 +13,25 @@ data:
             endpoint: {{ .Values.receivers.otlp.protocols.grpc.endpoint | quote }}
           http:
             endpoint: {{ .Values.receivers.otlp.protocols.http.endpoint | quote }}
+    processors:
+      memory_limiter:
+        check_interval: {{ .Values.processors.memory_limiter.check_interval }}
+        limit_mib: {{ .Values.processors.memory_limiter.limit_mib }}
+        spike_limit_mib: {{ .Values.processors.memory_limiter.spike_limit_mib }}
+      k8sattributes:
+        auth_type: {{ .Values.processors.k8sattributes.auth_type }}
+        passthrough: {{ .Values.processors.k8sattributes.passthrough }}
+        filter:
+          node: {{ .Values.processors.k8sattributes.filter.node }}
+        pod_association:
+          {{- toYaml .Values.processors.k8sattributes.pod_association | nindent 8 }}
+        extract:
+          metadata:
+            {{- toYaml .Values.processors.k8sattributes.extract.metadata | nindent 12 }}
+      batch:
+        timeout: {{ .Values.processors.batch.timeout }}
+        send_batch_size: {{ .Values.processors.batch.send_batch_size }}
+        send_batch_max_size: {{ .Values.processors.batch.send_batch_max_size }}
     exporters:
       logging:
         loglevel: debug
@@ -20,10 +39,13 @@ data:
       pipelines:
         metrics:
           receivers: [otlp]
+          processors: [memory_limiter, k8sattributes, batch]
           exporters: [logging]
         logs:
           receivers: [otlp]
+          processors: [memory_limiter, k8sattributes, batch]
           exporters: [logging]
         traces:
           receivers: [otlp]
+          processors: [memory_limiter, k8sattributes, batch]
           exporters: [logging]
