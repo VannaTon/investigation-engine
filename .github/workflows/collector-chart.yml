@@ -1,0 +1,22 @@
+name: Collector Helm Chart
+on:
+  pull_request:
+    paths:
+      - 'backend/helm/otel-collector/**'
+jobs:
+  helm-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.12.0
+      - name: Helm lint
+        run: helm lint ./backend/helm/otel-collector
+      - name: Helm template
+        run: helm template test-release ./backend/helm/otel-collector
+      - name: Helm unittest
+        run: |
+          helm plugin install https://github.com/helm-unittest/helm-unittest --version v0.3.5
+          helm unittest ./backend/helm/otel-collector

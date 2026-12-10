@@ -1,0 +1,65 @@
+suiteName: otel-collector chart tests
+templates:
+  - templates/_helpers.tpl
+  - templates/configmap.yaml
+  - templates/deployment.yaml
+  - templates/service.yaml
+  - templates/rbac.yaml
+  - templates/serviceaccount.yaml
+  - templates/secret.yaml
+
+tests:
+  - name: ConfigMap metadata
+    template: templates/configmap.yaml
+    asserts:
+      - equal:
+          path: kind
+          value: ConfigMap
+      - matchRegex:
+          path: metadata.name
+          pattern: ".*-otel-collector"
+  - name: Default values render
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 1
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: otel/opentelemetry-collector:0.100.0
+      - matchRegex:
+          path: spec.template.spec.containers[0].env[0].name
+          pattern: "INGEST_KEY"
+      - matchRegex:
+          path: spec.template.spec.containers[0].env[0].valueFrom.secretKeyRef.name
+          pattern: "investigation-engine-ingest-key"
+      - matchRegex:
+          path: spec.template.spec.containers[0].env[0].valueFrom.secretKeyRef.key
+          pattern: "key"
+  - name: Secret template
+    template: templates/secret.yaml
+    asserts:
+      - equal:
+          path: kind
+          value: Secret
+      - equal:
+          path: metadata.name
+          value: investigation-engine-ingest-key
+  - name: Deployment has secret env var
+    template: templates/deployment.yaml
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].env[0].name
+          pattern: "INGEST_KEY"
+      - matchRegex:
+          path: spec.template.spec.containers[0].env[0].valueFrom.secretKeyRef.name
+          pattern: "investigation-engine-ingest-key"
+  - name: Service ports
+    template: templates/service.yaml
+    asserts:
+      - equal:
+          path: spec.ports[0].port
+          value: 4317
+      - equal:
+          path: spec.ports[1].port
+          value: 4318
