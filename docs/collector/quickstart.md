@@ -14,12 +14,21 @@ Zero-friction local development setup for the OpenTelemetry Collector with the I
 
 | File | Purpose |
 |------|---------|
+| `.env.example` | Environment variable template — copy to `.env` and customize |
 | `docker-compose.collector.yml` | Collector + Investigation Engine + ClickHouse + PostgreSQL + Redis |
 | `scripts/generate-collector-config.sh` | Interactive values.yaml generator |
 | `examples/sample-app/` | Node.js Express app with OTel auto-instrumentation |
 | `backend/helm/otel-collector/` | Helm chart (from issues #73-#78) |
 
 ## Quickstart
+
+### Step 0: Set up environment variables
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env` and customize passwords and the ingest key as needed. `.env` is gitignored — never commit it.
 
 ### Step 1: Start infrastructure
 
