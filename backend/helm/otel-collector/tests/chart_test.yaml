@@ -11,7 +11,7 @@ templates:
   - templates/secret.yaml
 
 values:
-  - chart.yaml:
+  - Chart.yaml:
       testName: Chart metadata
       asserts:
         - equal:
@@ -38,24 +38,33 @@ values:
         - equal:
             path: service.otlpHttpPort
             value: 4318
-        - isPresent:
+        - matchRegex:
             path: receivers.otlp.protocols.grpc.endpoint
-        - isPresent:
+            pattern: "0.0.0.0:4317"
+        - matchRegex:
             path: receivers.otlp.protocols.http.endpoint
-        - isPresent:
+            pattern: "0.0.0.0:4318"
+        - matchRegex:
             path: processors.memory_limiter.limit_mib
-        - isPresent:
+            pattern: "512"
+        - matchRegex:
             path: processors.k8sattributes.auth_type
-        - isPresent:
+            pattern: "serviceAccount"
+        - matchRegex:
             path: processors.batch.timeout
-        - isPresent:
+            pattern: "10s"
+        - matchRegex:
             path: exporters.otlphttp.endpoint
-        - isPresent:
+            pattern: "http://investigation-engine-api:3000/v1/otlp"
+        - matchRegex:
             path: investigationEngine.host
-        - isPresent:
+            pattern: "investigation-engine-api"
+        - matchRegex:
             path: investigationEngine.ingestKeyRef.name
-        - isPresent:
+            pattern: "investigation-engine-ingest-key"
+        - equal:
             path: investigationEngine.createSecret
+            value: true
   - templates/configmap.yaml:
       testName: ConfigMap renders valid OTLP config
       asserts:
