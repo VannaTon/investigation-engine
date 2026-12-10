@@ -14,7 +14,7 @@ services:
     environment:
       CLICKHOUSE_DB: observability
       CLICKHOUSE_USER: admin
-      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-password}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-REPLACE_ME}
     volumes:
       - clickhouse-data:/var/lib/clickhouse
 
@@ -25,7 +25,7 @@ services:
     environment:
       POSTGRES_DB: observability
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-REPLACE_ME}
     ports:
       - "5432:5432"
     volumes:
@@ -37,10 +37,10 @@ services:
     ports:
       - "3000:3000"
     environment:
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/observability
-      CLICKHOUSE_URL: http://admin:${CLICKHOUSE_PASSWORD:-password}@clickhouse:8123
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-REPLACE_ME}@postgres:5432/observability
+      CLICKHOUSE_URL: http://admin:${CLICKHOUSE_PASSWORD:-REPLACE_ME}@clickhouse:8123
       REDIS_URL: redis://redis:6379
-      INGEST_KEY: ${INGEST_KEY:-change-me}
+      INGEST_KEY: ${INGEST_KEY:-REPLACE_ME}
     depends_on:
       - postgres
       - clickhouse
