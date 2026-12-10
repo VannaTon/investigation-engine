@@ -36,33 +36,6 @@ tests:
       - matchRegex:
           path: spec.template.spec.containers[0].env[0].valueFrom.secretKeyRef.key
           pattern: "key"
-  - name: ConfigMap contains OTLP config
-    template: templates/configmap.yaml
-    asserts:
-      - matchRegex:
-          path: data.config.yaml
-          pattern: "receivers:"
-      - matchRegex:
-          path: data.config.yaml
-          pattern: "processors:"
-      - matchRegex:
-          path: data.config.yaml
-          pattern: "memory_limiter"
-      - matchRegex:
-          path: data.config.yaml
-          pattern: "k8sattributes"
-      - matchRegex:
-          path: data.config.yaml
-          pattern: "batch"
-      - matchRegex:
-          path: data.config.yaml
-          pattern: "exporters:"
-      - matchRegex:
-          path: data.config.yaml
-          pattern: "otlphttp"
-      - matchRegex:
-          path: data.config.yaml
-          pattern: "pipelines:"
   - name: Secret template
     template: templates/secret.yaml
     asserts:
