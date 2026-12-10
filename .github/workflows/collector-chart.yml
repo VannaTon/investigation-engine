@@ -18,5 +18,5 @@ jobs:
         run: helm template test-release ./backend/helm/otel-collector
       - name: Helm unittest
         run: |
-          helm plugin install https://github.com/helm-unittest/helm-unittest
+          helm plugin install https://github.com/helm-unittest/helm-unittest --version v0.3.5
           helm unittest ./backend/helm/otel-collector
