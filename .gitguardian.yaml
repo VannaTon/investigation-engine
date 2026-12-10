@@ -1,0 +1,5 @@
+# GitGuardian configuration
+# Ignore the .env.example template file — it contains obvious placeholder values
+# (REPLACE_ME) and is not a secret.
+ignore:
+  - path: .env.example
