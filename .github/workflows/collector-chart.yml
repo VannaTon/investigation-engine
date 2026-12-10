@@ -15,8 +15,8 @@ jobs:
       - name: Set up OpenTelemetry Collector
         run: |
           curl -L -o otelcol.tar.gz https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v0.100.0/otelcol-contrib_0.100.0_linux_amd64.tar.gz
-          tar -xzf otelcol.tar.gz otelcol
-          sudo mv otelcol /usr/local/bin/
+          tar -xzf otelcol.tar.gz
+          sudo mv otelcol-contrib_0.100.0_linux_amd64/otelcol /usr/local/bin/
       - name: Helm lint
         run: helm lint ./backend/helm/otel-collector
       - name: Helm template
