@@ -1,0 +1,64 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: observability-redis
+    ports:
+      - "6379:6379"
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:latest
+    container_name: observability-clickhouse
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    environment:
+      CLICKHOUSE_DB: observability
+      CLICKHOUSE_USER: admin
+      CLICKHOUSE_PASSWORD: password
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+
+  postgres:
+    image: postgres:17
+    container_name: observability-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: observability
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  investigation-engine-api:
+    image: investigation-engine-api:latest
+    container_name: observability-api
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/observability
+      CLICKHOUSE_URL: http://admin:password@clickhouse:8123
+      REDIS_URL: redis://redis:6379
+      INGEST_KEY: ${INGEST_KEY:-change-me}
+    depends_on:
+      - postgres
+      - clickhouse
+      - redis
+
+  otel-collector:
+    image: otel/opentelemetry-collector:0.100.0
+    container_name: observability-collector
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+    volumes:
+      - ./collector-config.yaml:/etc/otel-collector/config.yaml
+    command: ["--config=/etc/otel-collector/config.yaml"]
+    depends_on:
+      - investigation-engine-api
+
+volumes:
+  clickhouse-data:
+  redis-data:
+  postgres-data:
