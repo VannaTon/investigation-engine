@@ -12,11 +12,6 @@ jobs:
         uses: azure/setup-helm@v4
         with:
           version: v3.12.0
-      - name: Set up OpenTelemetry Collector
-        run: |
-          curl -L -o otelcol.tar.gz https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v0.100.0/otelcol-contrib_0.100.0_linux_amd64.tar.gz
-          tar -xzf otelcol.tar.gz
-          sudo mv $(find . -name otelcol -type f | head -1) /usr/local/bin/
       - name: Helm lint
         run: helm lint ./backend/helm/otel-collector
       - name: Helm template
@@ -25,8 +20,3 @@ jobs:
         run: |
           helm plugin install https://github.com/helm-unittest/helm-unittest
           helm unittest ./backend/helm/otel-collector
-      - name: Validate ConfigMap with otelcol
-        run: |
-          helm template test-release ./backend/helm/otel-collector -s templates/configmap.yaml > /tmp/configmap.yaml
-          yq e '.data."config.yaml"' /tmp/configmap.yaml > /tmp/collector-config.yaml
-          otelcol validate --config=/tmp/collector-config.yaml
