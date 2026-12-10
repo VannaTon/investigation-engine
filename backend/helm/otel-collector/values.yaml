@@ -65,6 +65,7 @@ investigationEngine:
   ingestKeyRef:
     name: investigation-engine-ingest-key
     key: key
+  createSecret: true
 
 exporters:
   otlphttp:
