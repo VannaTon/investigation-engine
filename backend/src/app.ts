@@ -17,6 +17,8 @@ import { alertRuleRoutes } from "./routes/alert-rule.routes.js";
 import { alertRoutes } from "./routes/alert.routes.js";
 import { alertService } from "./composition/alert-rule.js";
 import { alertInvestigationService } from "./composition/alert-rule.js";
+import { collectorRoutes } from "./routes/collector.routes.js";
+import { collectorService } from "./composition/collector.js";
 import cors from "@fastify/cors";
 import { browserCorsOptions } from "./config/browser-cors.js";
 import { NotFoundError } from "./error/not-found.error.js";
@@ -123,6 +125,9 @@ export async function buildApp() {
   await app.register(alertRoutes, {
     alertService,
     alertInvestigationService,
+  });
+  await app.register(collectorRoutes, {
+    collectorService,
   });
 
   return app;
