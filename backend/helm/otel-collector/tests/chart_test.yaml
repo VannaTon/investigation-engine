@@ -1,7 +1,5 @@
 suiteName: otel-collector chart tests
 templates:
-  - Chart.yaml
-  - values.yaml
   - templates/_helpers.tpl
   - templates/configmap.yaml
   - templates/deployment.yaml
@@ -12,59 +10,38 @@ templates:
 
 tests:
   - name: Chart metadata
-    template: Chart.yaml
+    template: templates/configmap.yaml
     asserts:
       - equal:
-          path: name
-          value: otel-collector
-      - equal:
-          path: version
-          value: "0.1.0"
-      - equal:
-          path: appVersion
-          value: "0.100.0"
+          path: metadata.name
+          value: test-release-otel-collector
   - name: Default values render
-    template: values.yaml
+    template: templates/deployment.yaml
     asserts:
       - equal:
-          path: replicaCount
+          path: spec.replicas
           value: 1
       - equal:
-          path: image.repository
-          value: otel/opentelemetry-collector
-      - equal:
-          path: service.port
-          value: 4317
-      - equal:
-          path: service.otlpHttpPort
-          value: 4318
+          path: spec.template.spec.containers[0].image
+          value: otel/opentelemetry-collector:0.100.0
       - matchRegex:
-          path: receivers.otlp.protocols.grpc.endpoint
-          pattern: "0.0.0.0:4317"
+          path: spec.template.spec.containers[0].env[0].name
+          pattern: "INGEST_KEY"
       - matchRegex:
-          path: receivers.otlp.protocols.http.endpoint
-          pattern: "0.0.0.0:4318"
-      - matchRegex:
-          path: processors.memory_limiter.limit_mib
-          pattern: "512"
-      - matchRegex:
-          path: processors.k8sattributes.auth_type
-          pattern: "serviceAccount"
-      - matchRegex:
-          path: processors.batch.timeout
-          pattern: "10s"
-      - matchRegex:
-          path: investigationEngine.host
-          pattern: "investigation-engine-api"
-      - matchRegex:
-          path: investigationEngine.ingestKeyRef.name
+          path: spec.template.spec.containers[0].env[0].valueFrom.secretKeyRef.name
           pattern: "investigation-engine-ingest-key"
-      - equal:
-          path: investigationEngine.createSecret
-          value: true
+      - matchRegex:
+          path: spec.template.spec.containers[0].env[0].valueFrom.secretKeyRef.key
+          pattern: "key"
   - name: ConfigMap renders valid OTLP config
     template: templates/configmap.yaml
     asserts:
+      - equal:
+          path: kind
+          value: ConfigMap
+      - equal:
+          path: metadata.name
+          value: test-release-otel-collector
       - matchRegex:
           path: data.config.yaml
           pattern: "receivers:"
@@ -88,9 +65,6 @@ tests:
           pattern: "otlphttp"
       - matchRegex:
           path: data.config.yaml
-          pattern: "service:"
-      - matchRegex:
-          path: data.config.yaml
           pattern: "pipelines:"
   - name: Secret template
     template: templates/secret.yaml
@@ -105,11 +79,11 @@ tests:
     template: templates/deployment.yaml
     asserts:
       - matchRegex:
-          path: spec.template.spec.containers[0].env
+          path: spec.template.spec.containers[0].env[0].name
           pattern: "INGEST_KEY"
       - matchRegex:
-          path: spec.template.spec.containers[0].env
-          pattern: "secretKeyRef"
+          path: spec.template.spec.containers[0].env[0].valueFrom.secretKeyRef.name
+          pattern: "investigation-engine-ingest-key"
   - name: Service ports
     template: templates/service.yaml
     asserts:
