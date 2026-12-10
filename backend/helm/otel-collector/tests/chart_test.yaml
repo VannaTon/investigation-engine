@@ -1,0 +1,115 @@
+suiteName: otel-collector chart tests
+templates:
+  - Chart.yaml
+  - values.yaml
+  - templates/_helpers.tpl
+  - templates/configmap.yaml
+  - templates/deployment.yaml
+  - templates/service.yaml
+  - templates/rbac.yaml
+  - templates/serviceaccount.yaml
+  - templates/secret.yaml
+
+values:
+  - chart.yaml:
+      testName: Chart metadata
+      asserts:
+        - equal:
+            path: name
+            value: otel-collector
+        - equal:
+            path: version
+            value: "0.1.0"
+        - equal:
+            path: appVersion
+            value: "0.100.0"
+  - values.yaml:
+      testName: Default values render
+      asserts:
+        - equal:
+            path: replicaCount
+            value: 1
+        - equal:
+            path: image.repository
+            value: otel/opentelemetry-collector
+        - equal:
+            path: service.port
+            value: 4317
+        - equal:
+            path: service.otlpHttpPort
+            value: 4318
+        - isPresent:
+            path: receivers.otlp.protocols.grpc.endpoint
+        - isPresent:
+            path: receivers.otlp.protocols.http.endpoint
+        - isPresent:
+            path: processors.memory_limiter.limit_mib
+        - isPresent:
+            path: processors.k8sattributes.auth_type
+        - isPresent:
+            path: processors.batch.timeout
+        - isPresent:
+            path: exporters.otlphttp.endpoint
+        - isPresent:
+            path: investigationEngine.host
+        - isPresent:
+            path: investigationEngine.ingestKeyRef.name
+        - isPresent:
+            path: investigationEngine.createSecret
+  - templates/configmap.yaml:
+      testName: ConfigMap renders valid OTLP config
+      asserts:
+        - matchRegex:
+            path: data.config.yaml
+            pattern: "receivers:"
+        - matchRegex:
+            path: data.config.yaml
+            pattern: "processors:"
+        - matchRegex:
+            path: data.config.yaml
+            pattern: "memory_limiter"
+        - matchRegex:
+            path: data.config.yaml
+            pattern: "k8sattributes"
+        - matchRegex:
+            path: data.config.yaml
+            pattern: "batch"
+        - matchRegex:
+            path: data.config.yaml
+            pattern: "exporters:"
+        - matchRegex:
+            path: data.config.yaml
+            pattern: "otlphttp"
+        - matchRegex:
+            path: data.config.yaml
+            pattern: "service:"
+        - matchRegex:
+            path: data.config.yaml
+            pattern: "pipelines:"
+  - templates/secret.yaml:
+      testName: Secret template
+      asserts:
+        - equal:
+            path: kind
+            value: Secret
+        - equal:
+            path: metadata.name
+            value: investigation-engine-ingest-key
+  - templates/deployment.yaml:
+      testName: Deployment has secret env var
+      asserts:
+        - matchRegex:
+            path: spec.template.spec.containers[0].env
+            pattern: "INGEST_KEY"
+        - matchRegex:
+            path: spec.template.spec.containers[0].env
+            pattern: "secretKeyRef"
+  - templates/service.yaml:
+      testName: Service ports
+      asserts:
+        - equal:
+            path: spec.ports[0].port
+            value: 4317
+        - equal:
+            path: spec.ports[1].port
+            value: 4318
