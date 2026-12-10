@@ -32,6 +32,12 @@ spec:
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command: ["--config=/etc/otel-collector/config.yaml"]
+          env:
+            - name: INGEST_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.investigationEngine.ingestKeyRef.name }}
+                  key: {{ .Values.investigationEngine.ingestKeyRef.key }}
           volumeMounts:
             - name: config
               mountPath: /etc/otel-collector/config.yaml

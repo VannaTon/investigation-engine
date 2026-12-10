@@ -36,7 +36,7 @@ data:
       otlphttp:
         endpoint: {{ .Values.exporters.otlphttp.endpoint | quote }}
         headers:
-          Authorization: {{ .Values.exporters.otlphttp.headers.Authorization | quote }}
+          Authorization: "Bearer $(INGEST_KEY)"
         compression: {{ .Values.exporters.otlphttp.compression }}
       logging:
         loglevel: debug
