@@ -2,6 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
+@import "./tokens/css-variables.css";
+
 :root {
   color: #17212b;
   background: #f3f6f8;
