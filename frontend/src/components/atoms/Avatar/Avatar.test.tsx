@@ -6,10 +6,10 @@ import { Avatar } from "./Avatar";
 describe("Avatar", () => {
   it("renders image with src", () => {
     const { container } = render(
-      <Avatar src="https://example.com/avatar.jpg" alt="User" />
+      <Avatar src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='100'%20height='100'%20viewBox='0%200%20100%20100'%3E%3Ccircle%20cx='50'%20cy='50'%20r='40'%20fill='%23CCC'/%3E%3Ccircle%20cx='50'%20cy='30'%20r='10'%20fill='%23999'/%3E%3C/svg%3E" alt="User" />
     );
     const img = container.querySelector("img")!;
-    assert.equal(img.getAttribute("src"), "https://example.com/avatar.jpg");
+    assert.equal(img.getAttribute("src"), "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='100'%20height='100'%20viewBox='0%200%20100%20100'%3E%3Ccircle%20cx='50'%20cy='50'%20r='40'%20fill='%23CCC'/%3E%3Ccircle%20cx='50'%20cy='30'%20r='10'%20fill='%23999'/%3E%3C/svg%3E");
     assert.equal(img.getAttribute("alt"), "User");
   });
 
@@ -21,7 +21,7 @@ describe("Avatar", () => {
 
   it("renders small size", () => {
     const { container } = render(
-      <Avatar src="https://example.com/a.jpg" alt="Small" size="sm" />
+      <Avatar src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='100'%20height='100'%20viewBox='0%200%20100%20100'%3E%3Ccircle%20cx='50'%20cy='50'%20r='40'%20fill='%23CCC'/%3E%3Ccircle%20cx='50'%20cy='30'%20r='10'%20fill='%23999'/%3E%3C/svg%3E" alt="Small" size="sm" />
     );
     const img = container.querySelector("img")!;
     assert.ok(img.style.width.includes("16px"));
@@ -30,7 +30,7 @@ describe("Avatar", () => {
 
   it("renders medium size by default", () => {
     const { container } = render(
-      <Avatar src="https://example.com/a.jpg" alt="Medium" />
+      <Avatar src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='100'%20height='100'%20viewBox='0%200%20100%20100'%3E%3Ccircle%20cx='50'%20cy='50'%20r='40'%20fill='%23CCC'/%3E%3Ccircle%20cx='50'%20cy='30'%20r='10'%20fill='%23999'/%3E%3C/svg%3E" alt="Medium" />
     );
     const img = container.querySelector("img")!;
     assert.ok(img.style.width.includes("24px"));
@@ -39,7 +39,7 @@ describe("Avatar", () => {
 
   it("renders large size", () => {
     const { container } = render(
-      <Avatar src="https://example.com/a.jpg" alt="Large" size="lg" />
+      <Avatar src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='100'%20height='100'%20viewBox='0%200%20100%20100'%3E%3Ccircle%20cx='50'%20cy='50'%20r='40'%20fill='%23CCC'/%3E%3Ccircle%20cx='50'%20cy='30'%20r='10'%20fill='%23999'/%3E%3C/svg%3E" alt="Large" size="lg" />
     );
     const img = container.querySelector("img")!;
     assert.ok(img.style.width.includes("40px"));
@@ -48,7 +48,7 @@ describe("Avatar", () => {
 
   it("renders online status indicator", () => {
     const { container } = render(
-      <Avatar src="https://example.com/a.jpg" alt="Online" status="online" />
+      <Avatar src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='100'%20height='100'%20viewBox='0%200%20100%20100'%3E%3Ccircle%20cx='50'%20cy='50'%20r='40'%20fill='%23CCC'/%3E%3Ccircle%20cx='50'%20cy='30'%20r='10'%20fill='%23999'/%3E%3C/svg%3E" alt="Online" status="online" />
     );
     const status = container.querySelector("[aria-label='online']");
     assert.ok(status);
@@ -57,7 +57,7 @@ describe("Avatar", () => {
 
   it("renders offline status indicator", () => {
     const { container } = render(
-      <Avatar src="https://example.com/a.jpg" alt="Offline" status="offline" />
+      <Avatar src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='100'%20height='100'%20viewBox='0%200%20100%20100'%3E%3Ccircle%20cx='50'%20cy='50'%20r='40'%20fill='%23CCC'/%3E%3Ccircle%20cx='50'%20cy='30'%20r='10'%20fill='%23999'/%3E%3C/svg%3E" alt="Offline" status="offline" />
     );
     const status = container.querySelector("[aria-label='offline']");
     assert.ok(status);
@@ -66,7 +66,7 @@ describe("Avatar", () => {
 
   it("renders busy status indicator", () => {
     const { container } = render(
-      <Avatar src="https://example.com/a.jpg" alt="Busy" status="busy" />
+      <Avatar src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='100'%20height='100'%20viewBox='0%200%20100%20100'%3E%3Ccircle%20cx='50'%20cy='50'%20r='40'%20fill='%23CCC'/%3E%3Ccircle%20cx='50'%20cy='30'%20r='10'%20fill='%23999'/%3E%3C/svg%3E" alt="Busy" status="busy" />
     );
     const status = container.querySelector("[aria-label='busy']");
     assert.ok(status);
