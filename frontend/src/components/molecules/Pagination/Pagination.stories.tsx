@@ -11,6 +11,22 @@ const meta: Meta<typeof Pagination> = {
 export default meta;
 type Story = StoryObj<typeof Pagination>;
 
-export const Default: Story = { args: { currentPage: 3, totalPages: 10 } };
-export const Small: Story = { args: { currentPage: 1, totalPages: 5 } };
-export const Large: Story = { args: { currentPage: 50, totalPages: 100 } };
+export const Default: Story = {
+  args: { currentPage: 3, totalPages: 10 },
+};
+
+export const FirstPage: Story = {
+  args: { currentPage: 1, totalPages: 10 },
+};
+
+export const LastPage: Story = {
+  args: { currentPage: 10, totalPages: 10 },
+};
+
+export const ManyPages: Story = {
+  args: { currentPage: 50, totalPages: 100 },
+};
+
+export const SinglePage: Story = {
+  args: { currentPage: 1, totalPages: 1 },
+};

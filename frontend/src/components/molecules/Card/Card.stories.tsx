@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { Card } from "./Card";
+import { Badge } from "@/components/atoms/Badge";
 
 const meta: Meta<typeof Card> = {
   title: "Molecules/Card",
@@ -28,6 +29,6 @@ export const WithHeaderFooter: Story = {
     variant: "elevated",
     header: <h3>Card Header</h3>,
     children: <p>Card content</p>,
-    footer: <button>Action</button>,
+    footer: <Badge variant="default">Status</Badge>,
   },
 };
