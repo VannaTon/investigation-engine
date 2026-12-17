@@ -1,5 +1,0 @@
-{
-  "storybookBuildCommand": "npm run storybook:build",
-  "storybookConfigDir": ".storybook",
-  "autoAcceptChromaticChanges": true
-}
